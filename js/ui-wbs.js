@@ -191,9 +191,9 @@ var A = globalThis.A = globalThis.A || {};
 
     /* pointer interactions: select, toggle, drag a box, pan the background */
     var svg = inner.querySelector('svg'), drag = null, pan = null;
-    function boxAt(x, y) {
+    function boxAt(x, y, skip) {
       var els = document.elementsFromPoint(x, y);
-      for (var i = 0; i < els.length; i++) { var g = els[i].closest && els[i].closest('.wn'); if (g && svg.contains(g)) return g; }
+      for (var i = 0; i < els.length; i++) { var g = els[i].closest && els[i].closest('.wn'); if (g && svg.contains(g) && g !== skip) return g; }
       return null;
     }
     function dropMode(g, x, y) {
@@ -216,8 +216,11 @@ var A = globalThis.A = globalThis.A || {};
       if (!drag) return;
       var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
       if (!drag.moved) { if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return; if (drag.id === 0) { drag = null; return; } drag.moved = true; drag.g.classList.add('dragging'); canvas.classList.add('dragging'); }
+      /* scroll the canvas when dragging near its edges, so that far-away boxes can be reached */
+      var cr = canvas.getBoundingClientRect(), m = 36, sx = e.clientX > cr.right - m ? 14 : e.clientX < cr.left + m ? -14 : 0, sy = e.clientY > cr.bottom - m ? 14 : e.clientY < cr.top + m ? -14 : 0;
+      if (sx || sy) { canvas.scrollLeft += sx; canvas.scrollTop += sy; }
       drag.g.setAttribute('transform', 'translate(' + (dx / ui.wbsZoom) + ',' + (dy / ui.wbsZoom) + ')');
-      var over = boxAt(e.clientX, e.clientY), mode = over ? dropMode(over, e.clientX, e.clientY) : null;
+      var over = boxAt(e.clientX, e.clientY, drag.g), mode = over ? dropMode(over, e.clientX, e.clientY) : null;
       if (over && (+over.dataset.id === drag.id || over === drag.g)) over = null;
       if (over && over.dataset.id === '0' && mode !== 'child') mode = 'child';
       svg.querySelectorAll('.wn.drop-child,.wn.drop-before,.wn.drop-after').forEach(function (x) { x.classList.remove('drop-child', 'drop-before', 'drop-after'); });

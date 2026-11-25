@@ -75,13 +75,45 @@ A.evm.forecast = function (S, m) {
   return { planned: planned, es: es, spit: spit, fin: spit > 0 ? S.cal.dateOf(Math.max(0, Math.round(R.a + PD / spit) - 1)) : null };
 };
 
+/* ---- status report: qualitative rating of the knowledge areas at a status date ---- */
+A.evm.areas = function () {
+  return [['scope', A.L('Scope and deliverables', 'Périmètre et livrables')], ['schedule', A.L('Schedule', 'Délais')], ['cost', A.L('Cost and disbursements', 'Coûts et décaissements')], ['quality', A.L('Quality', 'Qualité')],
+    ['resources', A.L('Team and resources', 'Équipe et ressources')], ['procurement', A.L('Procurement and contracts', 'Passation et contrats')], ['stakeholders', A.L('Stakeholders and communication', 'Parties prenantes et communication')],
+    ['risks', A.L('Risks and issues', 'Risques et problèmes')], ['safeguards', A.L('Environmental and social safeguards', 'Sauvegardes environnementales et sociales')]].map(function (a) { return { id: a[0], name: a[1] }; });
+};
+A.evm.rags = function () { return [{ id: 'g', name: A.L('On track', 'Conforme') }, { id: 'a', name: A.L('Watch', 'À surveiller') }, { id: 'r', name: A.L('Off track', 'Critique') }, { id: '', name: A.L('Not assessed', 'Non évalué') }]; };
+A.evm.report = function (st) {
+  if (!st.report) st.report = { summary: '', achievements: '', next: '', decisions: '', areas: {} };
+  if (!st.report.areas) st.report.areas = {};
+  A.evm.areas().forEach(function (a) { if (!st.report.areas[a.id]) st.report.areas[a.id] = { rag: '', note: '' }; });
+  return st.report;
+};
+/* overall rating of a status date: the worst area rated */
+A.evm.overallRag = function (st) {
+  var r = st.report && st.report.areas ? st.report.areas : {}, worst = '';
+  Object.keys(r).forEach(function (k) { var v = r[k].rag; if (v === 'r') worst = 'r'; else if (v === 'a' && worst !== 'r') worst = 'a'; else if (v === 'g' && !worst) worst = 'g'; });
+  return worst;
+};
+/* indicator values recorded at a status date: st.ind[indicatorId] = value */
+A.evm.indValue = function (st, indId) { var v = st.ind && st.ind[indId]; return v == null ? '' : v; };
+/* the latest recorded value of every indicator becomes its "actual" */
+A.evm.syncIndicators = function () {
+  var ss = A.evm.sorted(), items = A.pm ? A.pm.allIndicators() : [];
+  items.forEach(function (it) {
+    var last = null; ss.forEach(function (st) { if (st.ind && st.ind[it.ind.id] != null && st.ind[it.ind.id] !== '') last = st.ind[it.ind.id]; });
+    if (last != null) it.ind.actual = last;
+  });
+};
+/* remaining working days of a task at the current progress */
+A.evm.remaining = function (n) { return Math.max(0, Math.round(n.dur * (1 - (n.pct || 0) / 100))); };
+
 /* ---- changes (called inside A.edit) ---- */
 A.evm.addStatus = function (date) {
   var p = A.P; p.statuses = p.statuses || [];
   if (p.statuses.some(function (s) { return s.date === date; })) return null;
   var prev = null; A.evm.sorted().forEach(function (s) { if (s.date < date) prev = s; });
-  var st = { id: A.uid(), date: date, pct: {}, ac: {} };
-  if (prev) { st.pct = A.clone(prev.pct); st.ac = A.clone(prev.ac); }
+  var st = { id: A.uid(), date: date, pct: {}, ac: {}, ind: {}, report: null };
+  if (prev) { st.pct = A.clone(prev.pct); st.ac = A.clone(prev.ac); st.ind = A.clone(prev.ind || {}); }
   else p.tasks.forEach(function (t) { if (t.pct) st.pct[t.id] = t.pct; });
   p.statuses.push(st); A.evm.sync();
   return st;
@@ -91,6 +123,7 @@ A.evm.sync = function () {
   var ss = A.evm.sorted(), last = ss[ss.length - 1]; if (!last) return;
   A.P.statusDate = last.date;
   A.P.tasks.forEach(function (t) { if (last.pct[t.id] != null) { t.pct = Math.max(0, Math.min(100, +last.pct[t.id] || 0)); if (t.pct < 100) t.af = ''; } });
+  A.evm.syncIndicators();
 };
 A.evm.table = function () {
   var L = A.L, S = A.S, rows = [[L('Status date', "Date d'état"), 'BAC', 'PV', 'EV', 'AC', 'SV', 'SPI', 'CV', 'CPI', 'EAC', 'VAC', 'TCPI']];

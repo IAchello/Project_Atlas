@@ -42,7 +42,7 @@ var A = globalThis.A = globalThis.A || {};
       var box = h('div.mod' + (shown ? '' : '.off'), h('label.chk.mod-head', h('input', { type: 'checkbox', checked: shown, disabled: g.fixed, onchange: function (e) { A.setShown(g.id, e.target.checked); } }), h('b', g.name), g.fixed ? h('span.muted.small', L(' always shown', ' toujours affiché')) : null));
       (g.subs || []).forEach(function (s) {
         box.appendChild(h('label.chk.mod-sub', h('input', { type: 'checkbox', checked: !ui.hidden.has(s[0]), disabled: !shown, onchange: function (e) {
-          if (!e.target.checked && A.visibleSubs(g).length === 1) { A.setShown(g.id, false); ui.hidden.add(s[0]); return; } // last part hidden: hide the category
+          if (!e.target.checked && A.visibleSubs(g).length === 1) { if (g.fixed) { e.target.checked = true; A.toast(L('This category always keeps at least one part.', 'Cette catégorie garde toujours au moins une partie.')); return; } A.setShown(g.id, false); ui.hidden.add(s[0]); return; } // last part hidden: hide the category
           A.setShown(s[0], e.target.checked);
         } }), s[1]));
       });
@@ -98,6 +98,8 @@ var A = globalThis.A = globalThis.A || {};
         return h('li', h('a', { href: '#', onclick: function (e) { e.preventDefault(); A.goToTask(n.id); } }, n.wbs + '  ' + n.t.name), h('span.muted', '  ' + A.fmtDate(n.start) + ' → ' + A.fmtDate(n.finish)));
       }), crit.length > 9 ? h('li.muted', '… +' + (crit.length - 9)) : null) : h('p.muted', L('No critical task.', 'Aucune tâche critique.'))));
     /* attention */
+    var lastSt = A.evm.sorted().slice(-1)[0], stripD = lastSt ? A.ragStrip(lastSt) : null;
+    if (stripD) grid.appendChild(h('div.card.wide.slim', h('b', L('Status report ', 'Rapport d’état ') + A.fmtDate(lastSt.date) + ' : '), stripD));
     var items = [];
     if (S.cycle) items.push(h('div.alert.bad', A.icon('warn'), L('Tasks depend on each other in a loop: see the Gantt.', 'Des tâches dépendent les unes des autres en boucle : voir le Gantt.')));
     S.nodes.forEach(function (n) { if (n.conflict) items.push(h('div.alert.warn', A.icon('warn'), n.wbs + ' ' + n.t.name + L(': the date constraint conflicts with its links.', ' : la contrainte de date est en conflit avec ses liens.'))); });
@@ -265,6 +267,7 @@ var A = globalThis.A = globalThis.A || {};
       var ss = A.evm.sorted(), ms = ss.map(function (s) { return A.evm.metrics(S, s); }), sel = ms.find(function (m) { return m.st.date === A.ui.evmSel; }) || ms[ms.length - 1];
       page(L('Earned value at ', 'Valeur acquise au ') + A.fmtDate(sel.day) + ' (' + cur + ')', h('div', A.evmKpis(S, sel), A.evmChartS(S, ms, sel)), true);
       page(L('Earned value — summary by status date', 'Valeur acquise — synthèse par date d’état') + ' (' + cur + ')', A.evmSummaryCard(ms), true);
+      if (sel.st.report) page(L('Status report at ', 'Rapport d’état au ') + A.fmtDate(sel.day), A.statusReportPage(sel.st, S));
     }
     if (!out.children.length) out.appendChild(h('p.muted.pad', L('Tick at least one section.', 'Cocher au moins une section.')));
     return out;
@@ -291,18 +294,32 @@ var A = globalThis.A = globalThis.A || {};
     } }, list.map(function (c) { return h('option', { value: c, selected: c === cur }, c); }), h('option', { value: '__other' }, L('Other…', 'Autre…')));
     return sel;
   }
+  function projCommon() {
+    var g = function () { return A.P; };
+    return { P: A.P, F: A.field, I: function (k, type, opts) { return A.live(g, k, type, Object.assign({ fk: 'p:' + k }, opts || {})); },
+      C: function (k, type, opts) { return A.live(function () { return A.P.calendar; }, k, type, Object.assign({ fk: 'cal:' + k }, opts || {})); } };
+  }
   A.views.project = function (root) {
-    var P = A.P, g = function () { return A.P; }, F = A.field;
-    var I = function (k, type, opts) { return A.live(g, k, type, Object.assign({ fk: 'p:' + k }, opts || {})); };
-    var C = function (k, type, opts) { return A.live(function () { return A.P.calendar; }, k, type, Object.assign({ fk: 'cal:' + k }, opts || {})); };
-    var dn = A.lang === 'fr' ? ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    root.appendChild(h('div.card', h('div.card-head', h('h2', L('Project', 'Projet'))),
+    var o = projCommon(), P = o.P, F = o.F, I = o.I, S = A.S;
+    root.appendChild(h('div.card', h('div.card-head', h('h2', L('General information', 'Informations générales'))),
       h('div.form',
-        h('div.cols4', F(L('Project name', 'Nom du projet'), I('name'), null, 'span2'), F(L('Start date', 'Date de début'), I('start', 'date')), F(L('Currency', 'Devise'), currencySel())),
-        h('div.cols4', F(L('Durations shown in', 'Durées affichées en'), I('durUnit', 'select', { options: [{ id: 'auto', name: L('the unit typed for each task', 'l’unité saisie pour chaque tâche') }, { id: 'd', name: L('days', 'jours') }, { id: 'w', name: L('weeks', 'semaines') }, { id: 'mo', name: L('months', 'mois') }] }), L('in the Gantt, the WBS and the reports', 'dans le Gantt, le WBS et les rapports')), h('div'), h('div'), h('div')),
-        h('div.cols4', F(L('Client / executing agency', 'Maître d’ouvrage / agence d’exécution'), I('client'), null, 'span2'), F(L('Financing', 'Financement'), I('financier')), F(L('Project manager', 'Chef de projet'), I('manager'))),
-        h('div.cols4', F(L('Status date', 'Date d’état'), I('statusDate', 'date'), L('for progress and alerts; today if empty', 'pour l’avancement et les alertes ; aujourd’hui si vide')),
-          F(L('WBS code of the project', 'Code WBS du projet'), I('wbsPrefix'), L('“1” gives 1.1, 1.2…; empty gives 1, 2…', '« 1 » donne 1.1, 1.2… ; vide donne 1, 2…')), h('div'), h('div')))));
+        h('div.cols4', F(L('Project name', 'Nom du projet'), I('name'), null, 'span2'), F(L('Project manager', 'Chef de projet'), I('manager')), F(L('WBS code of the project', 'Code WBS du projet'), I('wbsPrefix'), L('“1” gives 1.1, 1.2…; empty gives 1, 2…', '« 1 » donne 1.1, 1.2… ; vide donne 1, 2…'))),
+        h('div.cols4', F(L('Client / executing agency', 'Maître d’ouvrage / agence d’exécution'), I('client'), null, 'span2'), F(L('Financing', 'Financement'), I('financier')), h('div')))));
+    root.appendChild(h('div.card', h('div.card-head', h('h2', L('At a glance', 'En bref')), h('span.muted', L('computed from the plan', 'calculé d’après le plan'))),
+      h('div.kpis.small', A.kpi(L('Start', 'Début'), A.fmtDate(S.start), ''), A.kpi(L('Finish', 'Fin'), A.fmtDate(S.finish), A.fmtNum(S.PF / P.calendar.daysPerMonth, 1).replace(/[.,]0$/, '') + L(' months', ' mois')),
+        A.kpi(L('Total cost', 'Coût total'), A.money(S.total), P.currency), A.kpi(L('Tasks', 'Tâches'), String(P.tasks.length), S.nodes.filter(function (n) { return !n.parent; }).length + L(' components', ' composantes')),
+        A.kpi(L('Contracts', 'Contrats'), String(P.contracts.length), ''), A.kpi(L('Resources', 'Ressources'), String(P.resources.length), '')),
+      h('p.muted', L('Dates, working days and holidays are under “Time-related definitions”; currency, budget lines and procurement thresholds under “Budget-related definitions”; online sharing, files and examples under “Sharing & data”.',
+        'Dates, jours ouvrés et fériés sont sous « Définitions liées au temps » ; devise, lignes budgétaires et seuils de passation sous « Définitions liées au budget » ; partage en ligne, fichiers et exemples sous « Partage et données ».'))));
+  };
+  A.views['proj-time'] = function (root) {
+    var o = projCommon(), P = o.P, F = o.F, I = o.I, C = o.C;
+    var dn = A.lang === 'fr' ? ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var warn = P.calendar.daysPerWeek !== P.calendar.workDays.length;
+    if (warn) root.appendChild(h('div.banner.warn', A.icon('warn'), L('“Days per week” differs from the number of working days ticked: durations typed in weeks will not match calendar weeks.', '« Jours par semaine » diffère du nombre de jours ouvrés cochés : les durées saisies en semaines ne correspondront pas aux semaines du calendrier.')));
+    root.appendChild(h('div.card', h('div.card-head', h('h2', L('Dates', 'Dates'))),
+      h('div.form', h('div.cols4', F(L('Start date', 'Date de début'), I('start', 'date')), F(L('Status date', 'Date d’état'), I('statusDate', 'date'), L('for progress and alerts; today if empty', 'pour l’avancement et les alertes ; aujourd’hui si vide')),
+        F(L('Durations shown in', 'Durées affichées en'), I('durUnit', 'select', { options: [{ id: 'auto', name: L('the unit typed for each task', 'l’unité saisie pour chaque tâche') }, { id: 'd', name: L('days', 'jours') }, { id: 'w', name: L('weeks', 'semaines') }, { id: 'mo', name: L('months', 'mois') }] }), L('in the Gantt, the WBS and the reports', 'dans le Gantt, le WBS et les rapports')), h('div')))));
     root.appendChild(h('div.card', h('div.card-head', h('h2', L('Working time', 'Temps de travail'))),
       h('div.form',
         h('div.field', h('span.lbl', L('Working days', 'Jours ouvrés')), h('div.days', [1, 2, 3, 4, 5, 6, 0].map(function (d) {
@@ -310,16 +327,28 @@ var A = globalThis.A = globalThis.A || {};
             var on = e.target.checked; A.edit(function () { var w = A.P.calendar.workDays.filter(function (x) { return x !== d; }); if (on) w.push(d); if (!w.length) return false; A.P.calendar.workDays = w.sort(); });
           } }), dn[d]);
         }))),
-        h('div.cols4', F(L('Hours per day', 'Heures par jour'), C('hoursPerDay', 'num')), F(L('Days per week', 'Jours par semaine'), C('daysPerWeek', 'num'), L('1 week of duration', '1 semaine de durée')), F(L('Days per month', 'Jours par mois'), C('daysPerMonth', 'num'), L('1 month of duration = 20 working days, as in MS Project', '1 mois de durée = 20 jours ouvrés, comme dans MS Project')), h('div'))),
-      h('h3', L('Holidays and non-working periods', 'Jours fériés et périodes non travaillées')),
+        h('div.cols4', F(L('Hours per day', 'Heures par jour'), C('hoursPerDay', 'num')), F(L('Days per week', 'Jours par semaine'), C('daysPerWeek', 'num'), L('1 week of duration', '1 semaine de durée')), F(L('Days per month', 'Jours par mois'), C('daysPerMonth', 'num'), L('1 month of duration = 20 working days, as in MS Project', '1 mois de durée = 20 jours ouvrés, comme dans MS Project')), h('div')))));
+    root.appendChild(h('div.card', h('div.card-head', h('h2', L('Holidays and non-working periods', 'Jours fériés et périodes non travaillées'))),
       A.listEditor({ id: 'hol', rows: function () { return A.P.calendar.holidays; },
         cols: [{ k: 'name', label: L('Name', 'Nom') }, { k: 'from', label: L('From', 'Du'), type: 'date', w: 170 }, { k: 'to', label: L('To (included)', 'Au (inclus)'), type: 'date', w: 170 }],
         add: function () { return { name: L('Holiday', 'Jour férié'), from: A.P.start, to: A.P.start }; }, addLabel: L('Add holiday', 'Ajouter un jour férié'), empty: L('No holiday defined.', 'Aucun jour férié défini.') })));
+  };
+  A.views['proj-budget'] = function (root) {
+    var o = projCommon(), F = o.F, I = o.I;
+    root.appendChild(h('div.card', h('div.card-head', h('h2', L('Currency and forecasting', 'Devise et prévisions'))),
+      h('div.form', h('div.cols4', F(L('Currency', 'Devise'), currencySel()),
+        F(L('Earned value forecast (EAC)', 'Prévision de la valeur acquise (EAC)'), I('eacMethod', 'select', { options: [{ id: 'cpi', name: 'EAC = AC + (BAC − EV) / CPI' }, { id: 'budget', name: 'EAC = AC + (BAC − EV)' }, { id: 'spicpi', name: 'EAC = AC + (BAC − EV) / (CPI × SPI)' }] }), null, 'span2'), h('div')))));
     root.appendChild(h('div.card', h('div.card-head', h('h2', A.catLabel(true)), h('span.muted', L('as in the financing agreement or the budget', 'comme dans l’accord de financement ou le budget'))),
       A.listEditor({ id: 'cat', rows: function () { return A.P.categories; }, cols: [{ k: 'name', label: A.catLabel() }],
         add: function () { return { id: A.uid(), name: L('New budget line', 'Nouvelle ligne budgétaire') }; }, del: function (c) { A.P.tasks.forEach(function (t) { if (t.cat === c.id) t.cat = 0; }); }, addLabel: L('Add budget line', 'Ajouter une ligne budgétaire') })));
+    root.appendChild(A.thresholdsCard(false));
+  };
+  A.views['proj-sharing'] = function (root) {
     root.appendChild(A.cloud.settingsCard());
-    var warn = P.calendar.daysPerWeek !== P.calendar.workDays.length;
-    if (warn) root.insertBefore(h('div.banner.warn', A.icon('warn'), L('“Days per week” differs from the number of working days ticked: durations typed in weeks will not match calendar weeks.', '« Jours par semaine » diffère du nombre de jours ouvrés cochés : les durées saisies en semaines ne correspondront pas aux semaines du calendrier.')), root.children[1]);
+    root.appendChild(h('div.card', h('div.card-head', h('h2', L('Files and examples', 'Fichiers et exemples'))),
+      h('div.list-bar', A.btn('save', L('Save to a file', 'Enregistrer dans un fichier'), A.fileSave), A.btn('open', L('Open a file…', 'Ouvrir un fichier…'), A.fileOpen), A.btn('down2', L('Export MS Project XML', 'Exporter en XML MS Project'), A.exportXML), A.btn('down2', L('Export to Excel', 'Exporter vers Excel'), A.exportXLSX),
+        A.btn('up2', L('Import tasks from Excel / CSV…', 'Importer des tâches Excel / CSV…'), A.importSheet)),
+      h('div.list-bar', A.btn('book', L('Load the example: Azuriya Health Project', 'Charger l’exemple : Projet Santé Azuriya'), A.loadExample), A.btn('book', L('Load the example: Project ABCDE', 'Charger l’exemple : Projet ABCDE'), A.loadABCDE), A.btn('file', L('New project', 'Nouveau projet'), A.fileNew)),
+      h('p.muted', L('Your work is kept automatically in this browser. A file is the way to keep a copy or hand it over; online sharing is the way to work with others.', 'Votre travail est conservé automatiquement dans ce navigateur. Un fichier permet d’en garder une copie ou de le transmettre ; le partage en ligne permet de travailler à plusieurs.'))));
   };
 })();

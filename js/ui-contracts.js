@@ -239,17 +239,7 @@ var A = globalThis.A = globalThis.A || {};
       h('div.tg', h('span.muted', L('Place new steps', 'Placer les nouvelles étapes')), homeSel)));
 
     /* thresholds */
-    function T(obj, key, fkk) { return A.live(function () { return A.P.thresholds[obj]; }, key, 'num', { fk: 'th:' + obj + ':' + key + (fkk || ''), zero: true }); }
-    root.appendChild(h('details.card', { open: A.ui.thOpen ? true : null, ontoggle: function (e) { A.ui.thOpen = e.target.open; } },
-      h('summary', L('Thresholds of the financing agreement', "Seuils de l'accord de financement"), h('span.muted', '  ' + L('used to suggest the method and the review', 'utilisés pour proposer la méthode et la revue'))),
-      h('div.scroll-x', h('table.data.th',
-        h('thead', h('tr', h('th', ''), h('th.r', L('International bidding from', "Appel d'offres international à partir de")), h('th.r', L('National bidding from', "Appel d'offres national à partir de")), h('th.r', L('Prior review from', 'Revue a priori à partir de')))),
-        h('tbody',
-          h('tr', h('td', L('Works', 'Travaux')), h('td.r', T('works', 'icb')), h('td.r', T('works', 'ncb')), h('td.r', T('works', 'prior'))),
-          h('tr', h('td', L('Goods and non-consulting services', 'Biens et services autres que consultants')), h('td.r', T('goods', 'icb')), h('td.r', T('goods', 'ncb')), h('td.r', T('goods', 'prior'))),
-          h('tr', h('td', L('Consulting firms', 'Firmes de consultants')), h('td.r', '—'), h('td.r', '—'), h('td.r', T('firm', 'prior'))),
-          h('tr', h('td', L('Individual consultants', 'Consultants individuels')), h('td.r', '—'), h('td.r', '—'), h('td.r', T('indiv', 'prior')))))),
-      h('p.muted', L('Below the national bidding threshold, a request for quotations is suggested. Amounts in ', "Sous le seuil de l'appel d'offres national, une demande de cotations est proposée. Montants en ") + cur + '.')));
+    root.appendChild(A.thresholdsCard(true));
 
     if (!P.contracts.length) {
       root.appendChild(h('div.empty-state', h('h3', L('Procurement plan', 'Plan de passation des marchés')),
@@ -283,6 +273,22 @@ var A = globalThis.A = globalThis.A || {};
     root.appendChild(h('div.card.flush', h('div.scroll-x', table)));
     root.appendChild(h('p.muted.pad', L('Generated steps are ordinary tasks (shown in amber in the Gantt): adjust their durations, or give the first step a start date to launch the procurement just in time. The contract’s tasks start after the “Contract signed” milestone.',
       'Les étapes générées sont des tâches ordinaires (en ambre dans le Gantt) : ajuster leurs durées, ou donner une date de début à la première étape pour lancer la passation juste à temps. Les tâches du contrat démarrent après le jalon « Contrat signé ».')));
+  };
+  /* editable thresholds of the financing agreement; collapsible on the Procurement tab, open on Project > Budget */
+  A.thresholdsCard = function (collapsible) {
+    var cur = A.P.currency;
+    function T(obj, key) { return A.live(function () { return A.P.thresholds[obj]; }, key, 'num', { fk: 'th:' + obj + ':' + key, zero: true }); }
+    var body = [h('div.scroll-x', h('table.data.th',
+        h('thead', h('tr', h('th', ''), h('th.r', L('International bidding from', "Appel d'offres international à partir de")), h('th.r', L('National bidding from', "Appel d'offres national à partir de")), h('th.r', L('Prior review from', 'Revue a priori à partir de')))),
+        h('tbody',
+          h('tr', h('td', L('Works', 'Travaux')), h('td.r', T('works', 'icb')), h('td.r', T('works', 'ncb')), h('td.r', T('works', 'prior'))),
+          h('tr', h('td', L('Goods and non-consulting services', 'Biens et services autres que consultants')), h('td.r', T('goods', 'icb')), h('td.r', T('goods', 'ncb')), h('td.r', T('goods', 'prior'))),
+          h('tr', h('td', L('Consulting firms', 'Firmes de consultants')), h('td.r', '—'), h('td.r', '—'), h('td.r', T('firm', 'prior'))),
+          h('tr', h('td', L('Individual consultants', 'Consultants individuels')), h('td.r', '—'), h('td.r', '—'), h('td.r', T('indiv', 'prior')))))),
+      h('p.muted', L('Below the national bidding threshold, a request for quotations is suggested. Amounts in ', "Sous le seuil de l'appel d'offres national, une demande de cotations est proposée. Montants en ") + cur + '.')];
+    if (!collapsible) return h('div.card', h('div.card-head', h('h2', L('Thresholds of the financing agreement', "Seuils de l'accord de financement")), h('span.muted', L('used to suggest the procurement method and the review', 'utilisés pour proposer la méthode de passation et la revue'))), body);
+    return h('details.card', { open: A.ui.thOpen ? true : null, ontoggle: function (e) { A.ui.thOpen = e.target.open; } },
+      h('summary', L('Thresholds of the financing agreement', "Seuils de l'accord de financement"), h('span.muted', '  ' + L('used to suggest the method and the review', 'utilisés pour proposer la méthode et la revue'))), body);
   };
   A.goToTask = function (id) {
     A.edit(function () { // unfold the ancestors so the task is visible

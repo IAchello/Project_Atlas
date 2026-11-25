@@ -3,6 +3,7 @@ var A = globalThis.A = globalThis.A || {};
 (function () {
   var h = A.h, L = A.L;
   var C = { pv: '#0054A5', ev: '#7D8A00', ac: '#F26B43', grey: '#9A9B9C', ink: '#4d5b68' };
+  function nameOf(list, id) { var o = list.find(function (x) { return x.id === id; }); return o ? o.name : ''; }
   var fN = function (v) { return v == null || !isFinite(v) ? '—' : A.fmtNum(Math.round(v)); };
   var fR = function (v) { return v == null || !isFinite(v) ? '—' : A.fmtNum(v, 2); };
   var fP = function (v) { return v == null ? '—' : A.fmtNum(v * 100) + ' %'; };
@@ -141,7 +142,7 @@ var A = globalThis.A = globalThis.A || {};
     var P = A.P, S = A.S, ui = A.ui, cur = P.currency, N = NAMES();
     ui.evmTab = ui.evmTab || 'dash';
     var ss = A.evm.sorted(), st = selStatus();
-    var tabs = [['dash', L('Dashboard', 'Tableau de bord')], ['progress', L('Progress entry', 'Saisie de l’avancement')], ['formulas', L('Formulas', 'Formules')]];
+    var tabs = [['dash', L('Dashboard', 'Tableau de bord')], ['progress', L('Progress entry', 'Saisie de l’avancement')], ['indicators', L('Indicators', 'Indicateurs')], ['status', L('Status report', 'Rapport d’état')], ['formulas', L('Formulas', 'Formules')]];
     var dateIn = h('input.in.sm', { type: 'date', value: ui.evmNew || P.statusDate || A.todayISO(), onchange: function () { ui.evmNew = dateIn.value; } });
     var eacSel = A.live(function () { return A.P; }, 'eacMethod', 'select', { fk: 'eacMethod', options: [{ id: 'cpi', name: 'EAC = AC + (BAC − EV) / CPI' }, { id: 'budget', name: 'EAC = AC + (BAC − EV)' }, { id: 'spicpi', name: 'EAC = AC + (BAC − EV) / (CPI × SPI)' }] });
     eacSel.classList.add('sm');
@@ -185,20 +186,89 @@ var A = globalThis.A = globalThis.A || {};
       var tb = h('tbody');
       rows.forEach(function (r) {
         var id = r.n.id;
+        var tg = function () { return A.taskById(id); }, isSum = r.n.summary;
         tb.appendChild(h('tr', h('td', { title: r.n.t.name }, h('span.muted', r.n.wbs + '  '), r.n.t.name), h('td.r', fN(r.bac)),
           h('td.in-cell', A.live(g, 'x', 'pct', { fk: 'evm:pct:' + id, zero: false, set: function (s, v) { s.pct[id] = v; A.evm.sync(); } }, 0)),
+          h('td.in-cell.dt', isSum ? h('span.muted.small', A.fmtDate(r.n.start)) : A.live(tg, 'as', 'date', { fk: 'evm:as:' + id })),
+          h('td.in-cell.dt', isSum ? h('span.muted.small', A.fmtDate(r.n.finish)) : A.live(tg, 'af', 'date', { fk: 'evm:af:' + id, set: function (t, v) { t.af = v; if (v) { t.pct = 100; st.pct[id] = 100; } } })),
+          h('td.in-cell', isSum ? h('span.muted.small', A.fmtDur(A.evm.remaining(r.n), 'd')) : A.live(tg, 'rem', 'num', { fk: 'evm:rem:' + id, zero: true, set: function (t, v) {
+            var n = A.S.info.get(t.id), done = Math.round(n.dur * (n.pct || 0) / 100), rem = Math.max(0, Math.round(v)); // remaining changes the duration, the work done stays
+            t.dur = Math.max(done + rem, rem ? 1 : done || 1); t.ms = false; t.pct = t.dur ? Math.round(done / t.dur * 100) : 100; if (rem === 0) t.pct = 100; st.pct[id] = t.pct; if (t.pct < 100) t.af = '';
+          } })),
           h('td.r', fN(r.ev)), h('td.r', fN(r.pv)),
           h('td.in-cell', A.live(g, 'y', 'num', { fk: 'evm:ac:' + id, set: function (s, v) { s.ac[id] = Math.max(0, v); } })), kcells(r)));
-        var ins = tb.lastChild.querySelectorAll('input'); ins[0].value = st.pct[id] ? A.fmtNum(+st.pct[id], (+st.pct[id]) % 1 ? 1 : 0) : ''; ins[1].value = st.ac[id] ? A.fmtNum(+st.ac[id], (+st.ac[id]) % 1 ? 2 : 0) : '';
+        var ins = tb.lastChild.querySelectorAll('input'); ins[0].value = st.pct[id] ? A.fmtNum(+st.pct[id], (+st.pct[id]) % 1 ? 1 : 0) : '';
+        var remIn = tb.lastChild.querySelector('[data-fk="evm:rem:' + id + '"]'); if (remIn) remIn.value = String(A.evm.remaining(r.n));
+        var acIn = tb.lastChild.querySelector('[data-fk="evm:ac:' + id + '"]'); acIn.value = st.ac[id] ? A.fmtNum(+st.ac[id], (+st.ac[id]) % 1 ? 2 : 0) : '';
       });
       root.appendChild(h('div.card', h('div.card-head', h('h2', L('Progress at ', 'Avancement au ') + A.fmtDate(st.date)), h('span.sp'),
         h('label.chk', h('input', { type: 'checkbox', checked: showAll, onchange: function (e) { ui.evmAll = e.target.checked; A.refresh(); } }), L('Show tasks without budget', 'Afficher les tâches sans budget')),
         A.btn('trash', L('Delete this status date', 'Supprimer cette date d’état'), function () {
           A.confirm(L('Delete the status date ', 'Supprimer la date d’état ') + A.fmtDate(st.date) + L('?', ' ?'), L('Delete', 'Supprimer'), function () { A.edit(function () { A.P.statuses = A.P.statuses.filter(function (s) { return s.id !== st.id; }); A.evm.sync(); }); });
         }, { ghost: true, danger: true })),
-        h('div.scroll-x.evm-table', h('table.data.evm', head([[L('Task', 'Tâche')], ['BAC', N.BAC], [L('% complete', '% réalisé')], ['EV', N.EV], ['PV', N.PV], ['AC', N.AC], ['SV', N.SV], ['SPI', N.SPI], ['CV', N.CV], ['CPI', N.CPI], ['EAC', N.EAC], ['VAC', N.VAC]]), tb,
-          h('tfoot', h('tr.total', h('td', L('TOTAL', 'TOTAL')), h('td.r', fN(T.bac)), h('td.r', fP(T.pctC)), h('td.r', fN(T.ev)), h('td.r', fN(T.pv)), h('td.r', fN(T.ac)), kcells(T))))),
-        h('p.muted', cur + ' · ' + L('Enter cumulative values at the status date: % complete and actual cost to date. The latest status date also updates the progress shown in the Gantt.', 'Saisir les valeurs cumulées à la date d’état : % réalisé et coût réel à ce jour. La dernière date d’état met aussi à jour l’avancement affiché dans le Gantt.'))));
+        h('div.scroll-x.evm-table', h('table.data.evm', head([[L('Task', 'Tâche')], ['BAC', N.BAC], [L('% complete', '% réalisé')], [L('Actual start', 'Début réel')], [L('Actual finish', 'Fin réelle')], [L('Remaining (days)', 'Reste (jours)'), L('Working days still needed; changing it changes the duration', 'Jours ouvrés encore nécessaires ; le modifier change la durée')], ['EV', N.EV], ['PV', N.PV], ['AC', N.AC], ['SV', N.SV], ['SPI', N.SPI], ['CV', N.CV], ['CPI', N.CPI], ['EAC', N.EAC], ['VAC', N.VAC]]), tb,
+          h('tfoot', h('tr.total', h('td', L('TOTAL', 'TOTAL')), h('td.r', fN(T.bac)), h('td.r', fP(T.pctC)), h('td', { colspan: 3 }), h('td.r', fN(T.ev)), h('td.r', fN(T.pv)), h('td.r', fN(T.ac)), kcells(T))))),
+        h('p.muted', cur + ' · ' + L('Enter cumulative values at the status date: % complete and actual cost to date. Actual start and finish are those of the task; an actual finish sets 100 %. Remaining days change the task duration and the finish date in the Gantt. The latest status date also updates the progress shown in the Gantt.', 'Saisir les valeurs cumulées à la date d’état : % réalisé et coût réel à ce jour. Début et fin réels sont ceux de la tâche ; une fin réelle met 100 %. Le reste à faire modifie la durée et la date de fin dans le Gantt. La dernière date d’état met aussi à jour l’avancement affiché dans le Gantt.'))));
+      return;
+    }
+
+    if (ui.evmTab === 'indicators') {
+      var items = A.pm.allIndicators(), gst = stById(st.id);
+      if (!items.length) { root.appendChild(h('div.empty-state', h('h3', L('No indicator yet', 'Aucun indicateur')), h('p', L('Results indicators are defined in Definition & results › Logical framework; KPIs under Definition & results › KPIs. Their values are then recorded here at each status date.', 'Les indicateurs de résultats se définissent dans Définition et résultats › Cadre logique ; les KPI sous Définition et résultats › KPI. Leurs valeurs se saisissent ensuite ici à chaque date d’état.')), A.btn(null, L('Open Definition & results', 'Ouvrir Définition et résultats'), function () { A.go('definition'); }, { primary: true }))); return; }
+      var prevSt = null; ss.forEach(function (x) { if (x.date < st.date) prevSt = x; });
+      var tI = h('table.data.evm');
+      tI.appendChild(head([[L('Indicator', 'Indicateur')], [L('Level', 'Niveau')], [L('Unit', 'Unité')], [L('Baseline', 'Base')], [L('Target', 'Cible')], [L('Previous', 'Précédent'), prevSt ? A.fmtDate(prevSt.date) : ''], [L('Value at ', 'Valeur au ') + A.fmtDate(st.date)], [L('Change', 'Variation')], [L('Progress to target', 'Progrès vers la cible')], [L('Source', 'Source')]]));
+      var tbI = h('tbody');
+      items.forEach(function (it) {
+        var ind = it.ind, v = A.evm.indValue(st, ind.id), pv0 = prevSt ? A.evm.indValue(prevSt, ind.id) : '', tmp = Object.assign({}, ind, { actual: v }), pr = A.pm.indicatorProgress(tmp);
+        var delta = v !== '' && pv0 !== '' ? A.num(v) - A.num(pv0) : null;
+        tbI.appendChild(h('tr', h('td', ind.text || h('em.muted', L('(untitled)', '(sans titre)'))), h('td', it.result ? A.pm.levelName(it.result.level).split(' (')[0] : 'KPI'), h('td', ind.unit), h('td.r', ind.baseline), h('td.r', ind.target), h('td.r', pv0),
+          h('td.in-cell', A.live(gst, 'v', 'text', { fk: 'evm:ind:' + ind.id, set: function (s, val) { s.ind = s.ind || {}; s.ind[ind.id] = val.trim(); A.evm.syncIndicators(); } })),
+          h('td.r' + (delta == null ? '' : delta >= 0 ? '.ok' : '.warn'), delta == null ? '—' : (delta > 0 ? '+' : '') + A.fmtNum(delta, Math.abs(delta) % 1 ? 1 : 0)),
+          h('td', pr == null ? h('span.muted', '—') : h('div.meterwrap', h('div.meter', h('i', { style: { width: Math.round(pr) + '%' } })), h('span.small', Math.round(pr) + ' %'))), h('td', ind.source)));
+        tbI.lastChild.querySelector('input').value = v;
+      });
+      tI.appendChild(tbI);
+      root.appendChild(h('div.card', h('div.card-head', h('h2', L('Indicator values at ', 'Valeurs des indicateurs au ') + A.fmtDate(st.date)), h('span.muted', L('results indicators and KPIs', 'indicateurs de résultats et KPI'))), h('div.scroll-x', tI),
+        h('p.muted', L('The value recorded at the most recent status date becomes the indicator’s “actual” in the logical framework and the reports. Progress = (value − baseline) / (target − baseline).', 'La valeur saisie à la date d’état la plus récente devient le « réel » de l’indicateur dans le cadre logique et les rapports. Progrès = (valeur − base) / (cible − base).'))));
+      /* trend of each indicator across status dates */
+      var withVals = items.filter(function (it) { return ss.some(function (x) { return A.evm.indValue(x, it.ind.id) !== ''; }); });
+      if (withVals.length) {
+        var rows2 = [[L('Indicator', 'Indicateur')].concat(ss.map(function (x) { return A.fmtDate(x.date); })).concat([L('Target', 'Cible')])];
+        withVals.forEach(function (it) { rows2.push([it.ind.text].concat(ss.map(function (x) { return A.evm.indValue(x, it.ind.id); })).concat([it.ind.target])); });
+        root.appendChild(h('div.card', h('div.card-head', h('h2', L('Indicators over time', 'Indicateurs dans le temps'))), h('div.scroll-x', A.simpleTable(rows2, { num: false, cls: 'tight' }))));
+      }
+      return;
+    }
+    if (ui.evmTab === 'status') {
+      var rep = A.evm.report(st), gr = function () { return A.evm.report(stById(st.id)()); }, prev2 = null; ss.forEach(function (x) { if (x.date < st.date) prev2 = x; });
+      var rk = A.pm.riskSummary(), lateTasks = S.nodes.filter(function (n) { return !n.summary && !n.isLoe && n.pct < 100 && n.finish < sel.day; }).length;
+      var ragSel = function (areaId) { return A.live(function () { return gr().areas[areaId]; }, 'rag', 'select', { fk: 'evm:rag:' + areaId, options: A.evm.rags() }); };
+      var hints = { schedule: (T.spi == null ? '' : 'SPI ' + fR(T.spi) + ' · ') + lateTasks + L(' tasks late', ' tâches en retard'), cost: T.cpi == null ? '' : 'CPI ' + fR(T.cpi) + ' · EAC ' + fN(T.eac), risks: rk.open + L(' active risks, ', ' risques actifs, ') + rk.issuesOpen + L(' open issues', ' problèmes ouverts'),
+        procurement: P.contracts.length + L(' contracts, ', ' contrats, ') + A.allAlerts().length + L(' alerts', ' alertes'), stakeholders: (P.stakeholders || []).length + L(' stakeholders', ' parties prenantes'), scope: fP(T.pctC) + L(' complete, ', ' réalisé, ') + fP(T.pctP) + L(' planned', ' prévu') };
+      var tA = h('table.data.evm.status');
+      tA.appendChild(head([[L('Knowledge area', 'Domaine')], [L('Rating', 'Appréciation')], [L('Previous', 'Précédent')], [L('From the plan', 'D’après le plan')], [L('Comment: situation, causes, actions', 'Commentaire : situation, causes, actions')]]));
+      var tbA = h('tbody');
+      A.evm.areas().forEach(function (a) {
+        var cur2 = rep.areas[a.id].rag, pr = prev2 && prev2.report && prev2.report.areas && prev2.report.areas[a.id] ? prev2.report.areas[a.id].rag : '';
+        var ta = A.live(function () { return gr().areas[a.id]; }, 'note', 'area', { fk: 'evm:note:' + a.id }); ta.rows = 2;
+        tbA.appendChild(h('tr', h('td.b', a.name), h('td', h('div.ragcell', h('span.rag.rag-' + (cur2 || 'n')), ragSel(a.id))), h('td', h('span.rag.rag-' + (pr || 'n'), { title: pr ? nameOf(A.evm.rags(), pr) : '' })), h('td.small.muted', hints[a.id] || ''), h('td.in-cell.wide', ta)));
+      });
+      tA.appendChild(tbA);
+      var ov = A.evm.overallRag(st);
+      root.appendChild(h('div.card', h('div.card-head', h('h2', L('Status report at ', 'Rapport d’état au ') + A.fmtDate(st.date)), h('span.rag.big.rag-' + (ov || 'n')), h('span.muted', ov ? L('overall: ', 'global : ') + nameOf(A.evm.rags(), ov) : L('rate the areas below', 'apprécier les domaines ci-dessous'))),
+        h('div.form', h('div.cols3', F2(L('Summary of the period', 'Synthèse de la période'), gr, 'summary', 'evm:rep:summary'), F2(L('Main achievements', 'Principales réalisations'), gr, 'achievements', 'evm:rep:achievements'), F2(L('Planned for the next period', 'Prévu pour la prochaine période'), gr, 'next', 'evm:rep:next')),
+          F2(L('Decisions requested and escalations', 'Décisions demandées et escalades'), gr, 'decisions', 'evm:rep:decisions', 'full')),
+        h('h3', L('Knowledge areas', 'Domaines de connaissance')), h('div.scroll-x', tA),
+        h('p.muted', L('Quantitative figures (SPI, CPI, risks, contracts) come from the plan; the rating and the comment are yours. The report is printed from the Reports tab.', 'Les chiffres (SPI, CPI, risques, contrats) viennent du plan ; l’appréciation et le commentaire sont les vôtres. Le rapport s’imprime depuis l’onglet Rapports.'))));
+      if (ss.length > 1) {
+        var rows3 = [[L('Area', 'Domaine')].concat(ss.map(function (x) { return A.fmtDate(x.date); }))];
+        A.evm.areas().forEach(function (a) { rows3.push([a.name].concat(ss.map(function (x) { var r = x.report && x.report.areas && x.report.areas[a.id] ? x.report.areas[a.id].rag : ''; return r; }))); });
+        rows3.push([L('Overall', 'Global')].concat(ss.map(function (x) { return A.evm.overallRag(x); })));
+        var tt = h('table.data.tight'); tt.appendChild(h('thead', h('tr', rows3[0].map(function (c) { return h('th', c); }))));
+        tt.appendChild(h('tbody', rows3.slice(1).map(function (r) { return h('tr', r.map(function (c, i) { return i ? h('td.c', h('span.rag.rag-' + (c || 'n'))) : h('td', c); })); })));
+        root.appendChild(h('div.card', h('div.card-head', h('h2', L('Ratings over time', 'Appréciations dans le temps'))), h('div.scroll-x', tt)));
+      }
       return;
     }
 
@@ -206,6 +276,7 @@ var A = globalThis.A = globalThis.A || {};
     var tf = A.evm.forecast(S, sel), fin = tf.done ? L('Completed', 'Terminé') : tf.fin ? A.fmtDate(tf.fin) + ' (' + (tf.fin - tf.planned >= 0 ? '+' + (tf.fin - tf.planned) + L(' d late', ' j de retard') : (tf.planned - tf.fin) + L(' d early', ' j d’avance')) + ')' : '—';
     root.appendChild(h('div.card.slim', h('b', P.name), P.manager ? ' · ' + P.manager : '', ' · ' + cur, h('span.muted', '   |   ' + L('Planned finish: ', 'Fin planifiée : ')), h('b', A.fmtDate(tf.planned)), h('span.muted', '   ·   ' + L('Forecast finish: ', 'Fin prévisionnelle : ')), h('b', fin)));
     root.appendChild(A.evmKpis(S, sel));
+    var strip = A.ragStrip(st); if (strip) root.appendChild(h('div.card.slim', h('b', L('Status report: ', 'Rapport d’état : ')), strip));
     root.appendChild(h('div.card', h('div.card-head', h('h2', L('S-curve — cumulative PV, EV and AC', 'Courbe en S — PV, EV et AC cumulés'))), chartS(S, ms, sel)));
     var dlab = function (m) { return new Date(m.day * 864e5).toLocaleDateString(A.lang === 'fr' ? 'fr-FR' : 'en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' }); };
     var per = ms.map(function (m, i) { var p = i ? ms[i - 1].tot : { pv: 0, ev: 0, ac: 0 }; return { pv: m.tot.pv - p.pv, ev: m.tot.ev - p.ev, ac: m.tot.ac - p.ac }; });
@@ -221,6 +292,18 @@ var A = globalThis.A = globalThis.A || {};
       h('div.scroll-x', h('table.data.evm', head([[L('Task', 'Tâche')], ['BAC', N.BAC], ['%'], ['EV', N.EV], ['PV', N.PV], ['AC', N.AC], ['SV', N.SV], ['SPI', N.SPI], ['CV', N.CV], ['CPI', N.CPI], ['EAC', N.EAC], ['VAC', N.VAC]]), h('tbody', trs),
         h('tfoot', h('tr.total', h('td', 'TOTAL'), h('td.r', fN(T.bac)), h('td.r', fP(T.pctC)), h('td.r', fN(T.ev)), h('td.r', fN(T.pv)), h('td.r', fN(T.ac)), kcells(T)))))));
     root.appendChild(A.evmSummaryCard(ms));
+  };
+  function F2(label, get, k, fk, cls) { var ta = A.live(get, k, 'area', { fk: fk }); ta.rows = 3; return A.field(label, ta, null, cls); }
+  A.ragStrip = function (st) {
+    if (!st || !st.report) return null;
+    return h('div.ragstrip', A.evm.areas().map(function (a) { var r = st.report.areas && st.report.areas[a.id] ? st.report.areas[a.id].rag : ''; return h('span.ragitem', { title: a.name + (r ? ' · ' + nameOf(A.evm.rags(), r) : '') }, h('span.rag.rag-' + (r || 'n')), h('span.small', a.name)); }));
+  };
+  A.statusReportPage = function (st, S) {
+    var rep = A.evm.report(st), ov = A.evm.overallRag(st), ms = A.evm.metrics(S, st), T = ms.tot;
+    return h('div', h('div.kpis.small', A.kpi(L('Overall', 'Global'), nameOf(A.evm.rags(), ov) || '—', ''), A.kpi('SPI', fR(T.spi), ''), A.kpi('CPI', fR(T.cpi), ''), A.kpi(L('Progress', 'Avancement'), fP(T.pctC), fP(T.pctP) + L(' planned', ' prévu'))),
+      [['summary', L('Summary of the period', 'Synthèse de la période')], ['achievements', L('Main achievements', 'Principales réalisations')], ['next', L('Planned for the next period', 'Prévu pour la prochaine période')], ['decisions', L('Decisions requested', 'Décisions demandées')]].filter(function (x) { return rep[x[0]]; }).map(function (x) { return h('div', h('h3', x[1]), h('p', { style: { whiteSpace: 'pre-wrap' } }, rep[x[0]])); }),
+      h('h3', L('Knowledge areas', 'Domaines de connaissance')),
+      h('table.data.wrap', h('thead', h('tr', h('th', L('Area', 'Domaine')), h('th', L('Rating', 'Appréciation')), h('th', L('Comment', 'Commentaire')))), h('tbody', A.evm.areas().map(function (a) { var r = rep.areas[a.id]; return h('tr', h('td.b', a.name), h('td', h('span.rag.rag-' + (r.rag || 'n')), ' ' + (nameOf(A.evm.rags(), r.rag) || '')), h('td', r.note)); }))));
   };
   A.evmSummaryCard = function (ms) {
     var N = NAMES();

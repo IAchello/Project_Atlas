@@ -6,7 +6,7 @@ var A = globalThis.A = globalThis.A || {};
   A.NAV = function () {
     return [
       { id: 'dashboard', name: L('Dashboard', 'Tableau de bord'), fixed: true },
-      { id: 'project', name: L('Project', 'Projet'), fixed: true },
+      { id: 'g-project', name: L('Project', 'Projet'), fixed: true, subs: [['project', L('General information', 'Informations générales')], ['proj-time', L('Time-related definitions', 'Définitions liées au temps')], ['proj-budget', L('Budget-related definitions', 'Définitions liées au budget')], ['proj-sharing', L('Sharing & data', 'Partage et données')]] },
       { id: 'g-definition', name: L('Definition', 'Définition'), subs: [['definition', L('Definition & results', 'Définition et résultats')], ['stakeholders', L('Stakeholders', 'Parties prenantes')], ['risks', L('Risks & issues', 'Risques et problèmes')]] },
       { id: 'g-planning', name: L('Planning', 'Planification'), subs: [['wbs', 'WBS'], ['gantt', 'Gantt'], ['resources', L('Resources', 'Ressources')]] },
       { id: 'g-contracts', name: L('Contract Management', 'Gestion des contrats'), subs: [['procurement', L('Procurement', 'Passation')], ['contracts', L('Contracts', 'Contrats')]] },
@@ -32,10 +32,11 @@ var A = globalThis.A = globalThis.A || {};
   };
   function prefs(save) {
     try {
-      if (save) localStorage.setItem('project-atlas.prefs', JSON.stringify({ lang: A.lang, tab: A.ui.tab, hidden: Array.from(A.ui.hidden), lastSub: A.ui.lastSub }));
+      if (save) localStorage.setItem('project-atlas.prefs', JSON.stringify({ lang: A.lang, tab: A.ui.tab, hidden: Array.from(A.ui.hidden), lastSub: A.ui.lastSub, colW: A.ui.colW || {} }));
       else return JSON.parse(localStorage.getItem('project-atlas.prefs') || '{}');
     } catch (e) { return {}; }
   }
+  A.savePrefs = function () { prefs(true); };
   A.go = function (tab) {
     if (!A.isShown(tab) || !A.groupShown(A.groupOf(tab))) { A.ui.hidden.delete(tab); A.ui.hidden.delete(A.groupOf(tab).id); } // opening a hidden screen from a link shows it again
     var g = A.groupOf(tab); if (g.subs) A.ui.lastSub[g.id] = tab;
@@ -174,7 +175,7 @@ var A = globalThis.A = globalThis.A || {};
     A.lang = pf.lang || ((navigator.language || 'en').slice(0, 2) === 'fr' ? 'fr' : 'en');
     var p = null;
     try { p = JSON.parse(localStorage.getItem(A.storageKey) || 'null'); if (!p) p = JSON.parse(localStorage.getItem(A.storageKeyV1) || 'null'); /* first start of version 2: continue with the version 1 project */ } catch (e) { p = null; }
-    A.ui.hidden = new Set(pf.hidden || []); A.ui.lastSub = pf.lastSub || {};
+    A.ui.hidden = new Set(pf.hidden || []); A.ui.lastSub = pf.lastSub || {}; A.ui.colW = pf.colW || {};
     if (p && Array.isArray(p.tasks)) { A.P = A.normalize(p); if (pf.tab && A.views[pf.tab] && A.isShown(pf.tab) && A.groupShown(A.groupOf(pf.tab))) A.ui.tab = pf.tab; }
     else A.P = A.newProject();
     A.recalc();

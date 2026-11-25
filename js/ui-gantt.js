@@ -193,6 +193,7 @@ var A = globalThis.A = globalThis.A || {};
 
   /* ---------- grid columns ---------- */
   function columns() {
+    var w = A.ui.colW || {};
     return [
       { k: 'n', w: 38, label: '#', cls: 'c' },
       { k: 'wbs', w: 78, label: L('WBS', 'WBS') },
@@ -206,7 +207,7 @@ var A = globalThis.A = globalThis.A || {};
       { k: 'pct', w: 56, label: '%', edit: 'text', cls: 'r' },
       { k: 'cat', w: 150, label: A.catLabel(), edit: 'select' },
       { k: 'tf', w: 70, label: L('Float', 'Marge'), cls: 'r' }
-    ];
+    ].map(function (c) { if (w[c.k] >= 30) c.w = w[c.k]; return c; });
   }
   function cellText(n, k, i) {
     var t = n.t;
@@ -317,8 +318,8 @@ var A = globalThis.A = globalThis.A || {};
       h('div.tg', A.btn('plus', L('Task', 'Tâche'), function () { act.add(false); }, { primary: true, title: L('Add a task below the selection (Insert adds above)', 'Ajouter une tâche sous la sélection (Inser ajoute au-dessus)') }),
         A.btn('diamond', L('Milestone', 'Jalon'), function () { act.add(true); }),
         A.btn('trash', L('Delete', 'Supprimer'), act.del, { iconOnly: true })),
-      h('div.tg', A.btn('outdent', L('Outdent (Alt+←)', 'Désindenter (Alt+←)'), function () { act.indent(-1); }, { iconOnly: true }),
-        A.btn('indent', L('Indent: make it a sub-task (Alt+→)', 'Indenter : en faire une sous-tâche (Alt+→)'), function () { act.indent(1); }, { iconOnly: true }),
+      h('div.tg', A.btn('outdent', L('Outdent the selected tasks (Shift+Tab or Alt+←)', 'Désindenter les tâches sélectionnées (Maj+Tab ou Alt+←)'), function () { act.indent(-1); }, { iconOnly: true }),
+        A.btn('indent', L('Indent the selected tasks: make them sub-tasks (Tab or Alt+→)', 'Indenter les tâches sélectionnées : en faire des sous-tâches (Tab ou Alt+→)'), function () { act.indent(1); }, { iconOnly: true }),
         A.btn('up', L('Move up', 'Monter'), function () { act.move(-1); }, { iconOnly: true }),
         A.btn('down', L('Move down', 'Descendre'), function () { act.move(1); }, { iconOnly: true })),
       h('div.tg', A.btn('link', L('Link', 'Lier'), act.link, { title: L('Link the selected tasks finish-to-start', 'Lier les tâches sélectionnées (fin-début)') }),
@@ -341,7 +342,18 @@ var A = globalThis.A = globalThis.A || {};
     var gw = cols.reduce(function (a, c) { return a + c.w; }, 0);
     var table = h('table.grid', { style: { width: gw + 'px' } });
     table.appendChild(h('colgroup', cols.map(function (c) { return h('col', { style: { width: c.w + 'px' } }); })));
-    table.appendChild(h('thead', h('tr', cols.map(function (c) { return h('th' + (c.cls ? '.' + c.cls : ''), c.label); }))));
+    table.appendChild(h('thead', h('tr', cols.map(function (c) {
+      var th = h('th' + (c.cls ? '.' + c.cls : ''), { title: c.label }, h('span.thx', c.label), h('span.colgrip', { title: L('Drag to resize the column, double-click to reset', 'Glisser pour redimensionner la colonne, double-clic pour rétablir') }));
+      var grip = th.lastChild;
+      grip.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); e.stopPropagation(); grip.setPointerCapture(e.pointerId);
+        var x0 = e.clientX, w0 = c.w, colEl = table.querySelector('colgroup').children[cols.indexOf(c)];
+        grip.onpointermove = function (ev) { var nw = Math.max(30, Math.round(w0 + ev.clientX - x0)); c.w = nw; colEl.style.width = nw + 'px'; table.style.width = cols.reduce(function (a, x) { return a + x.w; }, 0) + 'px'; };
+        grip.onpointerup = function () { grip.onpointermove = grip.onpointerup = null; A.ui.colW = A.ui.colW || {}; A.ui.colW[c.k] = c.w; if (A.savePrefs) A.savePrefs(); };
+      });
+      grip.addEventListener('dblclick', function (e) { e.stopPropagation(); if (A.ui.colW) delete A.ui.colW[c.k]; if (A.savePrefs) A.savePrefs(); A.refresh(); });
+      return th;
+    }))));
     var tbody = h('tbody'), cyc = new Set(S.cycle ? S.errors[0].ids : []);
     rows.forEach(function (n) {
       var t = n.t, i = n.row;
@@ -382,8 +394,8 @@ var A = globalThis.A = globalThis.A || {};
       h('span', h('i.sw', { style: { background: C('summary') } }), L('Summary', 'Récapitulative')), h('span', h('i.sw', { style: { background: C('proc') } }), L('Procurement', 'Passation de marché')),
       h('span', h('i.sw', { style: { background: C('loe') } }), L('Whole-project task', 'Tâche sur tout le projet')), h('span', h('i.sw.dia', { style: { background: C('milestone') } }), L('Milestone', 'Jalon')),
       ui.showBase && A.P.baseline ? h('span', h('i.sw.thin', { style: { background: C('base') } }), L('Baseline of ', 'Référence du ') + A.fmtDate(A.P.baseline.date)) : null,
-      h('span.sp'), h('span.muted', L('Click a bar or a row number for the details · double-click a cell to edit · drag a bar to move it, its right edge to resize · durations: 5d, 2w, 3mo · predecessors: 3; 5SS+2w',
-        'Cliquer sur une barre ou un numéro de ligne pour les détails · double-clic sur une cellule pour modifier · glisser une barre pour la déplacer, son bord droit pour la redimensionner · durées : 5j, 2s, 3mois · prédécesseurs : 3; 5DD+2s'))));
+      h('span.sp'), h('span.muted', L('Select several tasks with Shift or Ctrl, or by dragging down the row numbers · click a bar for the details · double-click a cell to edit · drag a bar to move it, its right edge to resize · durations: 5d, 2w, 3mo · predecessors: 3; 5SS+2w',
+        'Sélectionner plusieurs tâches avec Maj ou Ctrl, ou en glissant sur les numéros de ligne · cliquer sur une barre pour les détails · double-clic sur une cellule pour modifier · glisser une barre pour la déplacer, son bord droit pour la redimensionner · durées : 5j, 2s, 3mois · prédécesseurs : 3; 5DD+2s'))));
 
     /* scroll sync + restore */
     gridPane.scrollTop = scroll.top; chartPane.scrollTop = scroll.top; chartPane.scrollLeft = scroll.left; gridPane.scrollLeft = scroll.gleft;
@@ -438,11 +450,18 @@ var A = globalThis.A = globalThis.A || {};
     tbody.addEventListener('click', function (e) {
       var tr = e.target.closest('tr[data-id]'); if (!tr || e.target.closest('.cell-in') || e.target.closest('.tog')) return;
       var id = +tr.dataset.id, td = e.target.closest('td');
-      if (td && td.dataset.k === 'n') { select(id, e); paintSel(); A.taskDialog(id); return; }
+      if (td && td.dataset.k === 'n') { if (ui.dragSelDone) { ui.dragSelDone = false; return; } select(id, e); paintSel(); return; }
       var again = ui.sel.size === 1 && ui.sel.has(id) && !e.shiftKey && !e.ctrlKey && !e.metaKey && ui.lastCell === (id + ':' + (td && td.dataset.k));
       ui.lastCell = id + ':' + (td && td.dataset.k);
       if (again && td) { startEdit(td); return; }
       select(id, e); paintSel();
+    });
+    tbody.addEventListener('pointerdown', function (e) { // drag down the row numbers to select several tasks
+      var td = e.target.closest('td[data-k="n"]'); if (!td || e.button !== 0) return;
+      var startId = +td.parentNode.dataset.id, moved = false;
+      function over(ev) { var t = document.elementFromPoint(ev.clientX, ev.clientY), row = t && t.closest && t.closest('.grid tr[data-id]'); if (!row) return; var id = +row.dataset.id; if (id === startId && !moved) return; moved = true; ui.anchor = startId; select(id, { shiftKey: true }); paintSel(); }
+      function up() { document.removeEventListener('pointermove', over); document.removeEventListener('pointerup', up); if (moved) ui.dragSelDone = true; }
+      document.addEventListener('pointermove', over); document.addEventListener('pointerup', up);
     });
     tbody.addEventListener('dblclick', function (e) {
       var td = e.target.closest('td[data-k]'); if (!td || e.target.closest('.cell-in')) return;
@@ -506,8 +525,9 @@ var A = globalThis.A = globalThis.A || {};
       e.preventDefault();
     } else if (e.key === 'Insert') { act.insertAbove(); e.preventDefault(); }
     else if (e.key === 'Delete') { act.del(); e.preventDefault(); }
-    else if (e.altKey && e.key === 'ArrowRight') { act.indent(1); e.preventDefault(); }
-    else if (e.altKey && e.key === 'ArrowLeft') { act.indent(-1); e.preventDefault(); }
+    else if ((e.altKey && e.key === 'ArrowRight') || (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey)) { act.indent(1); e.preventDefault(); }
+    else if ((e.altKey && e.key === 'ArrowLeft') || (e.key === 'Tab' && e.shiftKey && !e.ctrlKey)) { act.indent(-1); e.preventDefault(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { A.ui.sel = new Set(rows); A.refresh(); e.preventDefault(); }
     else if (e.key === 'F2' || e.key === 'Enter') { var id = firstSel(); if (id != null) { A.ui.pendingEdit = { id: id, k: 'name' }; A.refresh(); e.preventDefault(); } }
   });
 

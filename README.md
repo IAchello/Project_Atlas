@@ -20,6 +20,11 @@ Projects are kept in the browser and saved to `.atlas` files.
   with indicators and assumptions linked to WBS components, KPIs; stakeholder analysis grid, power / interest matrix,
   engagement sheets and communication plan; risk register with P × I matrix, response control plan, EMV reserves
   and issue log. All exported to Excel and the printed report.
+- **Version 2.2**: WBS drag and drop fixed (any box can be dropped on any other, the canvas scrolls near the edges);
+  Gantt columns can be resized, several tasks can be selected by dragging down the row numbers and indented with Tab;
+  earned value progress entry shows actual start, actual finish and remaining days, and gains an Indicators section
+  (values recorded per status date) and a Status report (rating and comment per knowledge area); the Project tab is
+  split into General information, Time-related, Budget-related and Sharing & data.
 - **Navigation** (version 2.1): six categories (Dashboard, Project, Definition, Planning, Contract Management,
   Monitoring and Reporting) with sub-menus; each user can show or hide modules from the Dashboard.
 - **Version 2 additions**: currency list and duration unit on the Project tab, budget lines, movable and foldable WBS boxes with zoom,
