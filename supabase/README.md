@@ -37,5 +37,8 @@ version 2 uses to show who is working on a project. Existing shared projects are
   can change or delete it. Share links accordingly. The edit code cannot be recovered if lost.
 - Projects cannot be listed or searched: the table is closed and only reachable through the functions of `setup.sql`.
 - Merging is at the level of fields, not keystrokes: two people typing in the same text box at the same time will see the later text win.
-- Free Supabase projects are paused after about a week without activity; reopen the dashboard to resume them.
+- Free Supabase projects are paused after 7 days without activity, and a project paused for 90 days cannot be restored.
+  The GitHub Actions workflow `.github/workflows/keep-supabase-awake.yml` sends one read request every 3 days to keep it
+  awake; it needs Actions to be enabled on the repository. If the project is paused anyway, open the Supabase dashboard
+  and click *Restore*: the data is kept.
 - To see or remove shared projects as the owner: Supabase dashboard > Table Editor > `atlas_projects`.

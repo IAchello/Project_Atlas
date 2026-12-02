@@ -1,0 +1,22 @@
+# Supabase pauses free-tier projects after 7 days without activity. This workflow makes one harmless
+# read request every 3 days so that the Project Atlas database stays awake. It costs nothing on a
+# public repository. The two values below are the public ones already shipped in js/config.js.
+name: Keep the Supabase project awake
+on:
+  schedule:
+    - cron: '17 6 */3 * *'   # every 3 days at 06:17 UTC
+  workflow_dispatch:         # can also be run by hand from the Actions tab
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call one read-only function of the Project Atlas database
+        env:
+          SUPABASE_URL: https://qmqubhhmytznawovuagb.supabase.co
+          SUPABASE_KEY: sb_publishable_A95hSE5gbplmg7I64Tr4Og_VThkicNV
+        run: |
+          code=$(curl -sS -o /tmp/out.json -w "%{http_code}" -X POST "$SUPABASE_URL/rest/v1/rpc/atlas_head" \
+            -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" -H "Content-Type: application/json" \
+            -d '{"p_id":"00000000-0000-0000-0000-000000000000"}')
+          echo "HTTP $code"; cat /tmp/out.json; echo
+          if [ "$code" != "200" ]; then echo "::error::The Supabase project did not answer (paused, or setup.sql was not run)."; exit 1; fi
