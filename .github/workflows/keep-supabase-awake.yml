@@ -1,22 +1,29 @@
-# Supabase pauses free-tier projects after 7 days without activity. This workflow makes one harmless
-# read request every 3 days so that the Project Atlas database stays awake. It costs nothing on a
-# public repository. The two values below are the public ones already shipped in js/config.js.
+# Supabase pauses free-tier projects that show too little activity over 7 days. A read-only request
+# for a missing project was not enough (Supabase still sent a pause warning), so this workflow now
+# runs every day and writes to the database: it records a "presence" on a dedicated keep-alive
+# project (row "Keep-alive (do not delete)" in table atlas_projects), then reads it back.
+# The two values below are the public ones already shipped in js/config.js.
 name: Keep the Supabase project awake
 on:
   schedule:
-    - cron: '17 6 */3 * *'   # every 3 days at 06:17 UTC
+    - cron: '17 6 * * *'     # every day at 06:17 UTC (GitHub may start it a few hours late)
   workflow_dispatch:         # can also be run by hand from the Actions tab
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Call one read-only function of the Project Atlas database
+      - name: Write and read on the Project Atlas database
         env:
           SUPABASE_URL: https://qmqubhhmytznawovuagb.supabase.co
           SUPABASE_KEY: sb_publishable_A95hSE5gbplmg7I64Tr4Og_VThkicNV
+          KEEPALIVE_ID: 17d08c00-64d5-452a-9076-ad2d93e1be98
         run: |
-          code=$(curl -sS -o /tmp/out.json -w "%{http_code}" -X POST "$SUPABASE_URL/rest/v1/rpc/atlas_head" \
-            -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" -H "Content-Type: application/json" \
-            -d '{"p_id":"00000000-0000-0000-0000-000000000000"}')
-          echo "HTTP $code"; cat /tmp/out.json; echo
-          if [ "$code" != "200" ]; then echo "::error::The Supabase project did not answer (paused, or setup.sql was not run)."; exit 1; fi
+          call() {
+            code=$(curl -sS -o /tmp/out.json -w "%{http_code}" -X POST "$SUPABASE_URL/rest/v1/rpc/$1" \
+              -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" -H "Content-Type: application/json" -d "$2")
+            echo "$1 -> HTTP $code: $(cat /tmp/out.json)"
+            if [ "$code" != "200" ]; then echo "::error::$1 failed: the Supabase project is paused, or its functions are missing (run supabase/setup.sql, then NOTIFY pgrst, 'reload schema';)."; exit 1; fi
+            if [ "$(cat /tmp/out.json)" = "null" ]; then echo "::error::The keep-alive project is missing from atlas_projects. See supabase/README.md."; exit 1; fi
+          }
+          call atlas_ping "{\"p_id\":\"$KEEPALIVE_ID\",\"p_client\":\"github-actions\",\"p_by\":\"Keep-alive\"}"
+          call atlas_get  "{\"p_id\":\"$KEEPALIVE_ID\"}"
