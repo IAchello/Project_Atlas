@@ -131,7 +131,7 @@ A.newProject = function (name) {
     thresholds: A.defaultThresholds(),
     tasks: [], resources: [], assignments: [], contracts: [],
     baseline: null, baselines: [], baselineId: 0, statuses: [], eacMethod: 'cpi', shared: null,
-    stakeholders: [], results: [], kpis: [], risks: [], issues: [], definition: null, nextId: 100
+    stakeholders: [], results: [], kpis: [], risks: [], issues: [], definition: null, tree: { nodes: [], notes: '' }, nextId: 100
   };
 };
 A.newTask = function (name, level, extra) {
@@ -154,7 +154,7 @@ A.newContract = function (title) {
     pcat: 'works', method: '', ctype: 'lump', review: '', lead: 0,
     estimate: 0, amount: 0, sign: '', start: '', end: '', status: 'planned',
     advPct: 10, retPct: 5, mobil: 0, procParent: 0, notes: '',
-    milestones: [], payments: [], guarantees: [], changes: []
+    milestones: [], payments: [], guarantees: [], changes: [], plan: A.newContractPlan ? A.newContractPlan() : null
   };
 };
 /* fill in fields missing from files written by older versions or imported by hand */
@@ -172,11 +172,14 @@ A.normalize = function (p) {
   p.contracts.forEach(function (c) {
     for (var k in cDef) if (c[k] == null && k !== 'id') c[k] = A.clone(cDef[k]); seen(c);
     ['milestones', 'payments', 'guarantees', 'changes'].forEach(function (g) { c[g].forEach(seen); });
+    if (A.newContractPlan) { var pDef = A.newContractPlan(); if (!c.plan || typeof c.plan !== 'object') c.plan = pDef; else for (var pk in pDef) if (c.plan[pk] == null) c.plan[pk] = A.clone(pDef[pk]);
+      ['provSums', 'indices', 'kpis', 'personnel', 'claims', 'disputes', 'risks'].forEach(function (g) { if (!Array.isArray(c.plan[g])) c.plan[g] = []; c.plan[g].forEach(seen); }); }
   });
   p.categories.forEach(seen); (p.statuses || []).forEach(seen);
   ['stakeholders', 'results', 'kpis', 'risks', 'issues'].forEach(function (k) { if (!Array.isArray(p[k])) p[k] = []; p[k].forEach(seen); });
   p.results.forEach(function (r) { if (!Array.isArray(r.indicators)) r.indicators = []; r.indicators.forEach(seen); });
   p.risks.forEach(function (r) { if (!Array.isArray(r.actions)) r.actions = []; r.actions.forEach(seen); });
+  if (!p.tree || !Array.isArray(p.tree.nodes)) p.tree = { nodes: [], notes: '' }; p.tree.nodes.forEach(seen);
   /* baselines: version 1 files have a single p.baseline */
   if (!Array.isArray(p.baselines)) p.baselines = [];
   if (p.baseline && !p.baselines.length) { p.baselines.push(Object.assign({ id: maxId + 1, name: A.L('Baseline', 'Référence') }, p.baseline)); p.baselineId = maxId + 1; }
@@ -199,7 +202,7 @@ A.undoStack = []; A.redoStack = [];
 A.onChange = null;    // set by the UI
 A.storageKey = 'project-atlas.v2.current';
 A.storageKeyV1 = 'project-atlas.current';
-A.APP_VERSION = '2.2';
+A.APP_VERSION = '2.3';
 
 A.setProject = function (p, keepUndo) {
   A.P = A.normalize(p);

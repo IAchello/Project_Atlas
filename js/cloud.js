@@ -60,10 +60,12 @@ var A = globalThis.A = globalThis.A || {};
   /* ---- three-way merge: base (last common version), local (this screen), remote (the newer online copy) ---- */
   var SAME = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
   function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+  function isList(v) { return Array.isArray(v) && v.every(function (x) { return x && typeof x === 'object' && x.id != null; }); }
   function mergeValue(b, l, r) {
     if (SAME(l, r)) return l;
     if (SAME(l, b)) return r;       // only the other person changed it
     if (SAME(r, b)) return l;       // only I changed it
+    if (isList(b) && isList(l) && isList(r)) return mergeList(b, l, r); // registers inside a record (contract milestones, claims, tree notes)
     if (isObj(b) && isObj(l) && isObj(r)) { // both changed: go one level down (status-date maps, calendars, thresholds)
       var out = {}, keys = {}; [b, l, r].forEach(function (o) { Object.keys(o).forEach(function (k) { keys[k] = 1; }); });
       Object.keys(keys).forEach(function (k) { var v = mergeValue(b[k], l[k], r[k]); if (v !== undefined) out[k] = v; });

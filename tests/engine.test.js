@@ -1,6 +1,6 @@
 /* Engine checks, run with: node tests/engine.test.js */
 const path = require('path');
-['core', 'schedule', 'procure', 'example', 'io', 'evm', 'pm', 'ui', 'cloud'].forEach(f => require(path.join('..', 'js', f + '.js')));
+['core', 'schedule', 'procure', 'example', 'io', 'evm', 'pm', 'tree', 'ui', 'cloud'].forEach(f => require(path.join('..', 'js', f + '.js')));
 const A = globalThis.A;
 let fails = 0;
 function ok(cond, msg) { if (!cond) { fails++; console.log('FAIL  ' + msg); } else console.log('ok    ' + msg); }
@@ -152,6 +152,38 @@ A.P.results[1].assumptions = 'Funding arrives on time'; eq(A.pm.risksFromAssumpt
 const tb = A.pm.tables(); ok(tb.risks.length === 2 && tb.results.length === 5 && tb.stakeholders.length === 1, 'export tables');
 const bse = A.clone(A.P), lcl = A.clone(A.P), rmt = A.clone(A.P); lcl.risks[0].owner = 'Ann'; rmt.risks[0].review = '2027-01-01'; rmt.stakeholders.push(A.pm.newStakeholder('Bob side'));
 const mg2 = A.cloud.merge(bse, lcl, rmt); eq(mg2.risks[0].owner + '|' + mg2.risks[0].review + '|' + mg2.stakeholders.length, 'Ann|2027-01-01|1', 'new lists merge field by field');
+
+/* ---- version 2.3: problem tree and contract planning form ---- */
+A.lang = 'en'; A.P = A.newProject('x'); S = A.recalc();
+A.tree.seed(); const core = A.tree.core(); ok(core && A.tree.children(core.id).length === 3, 'seed board: core problem with three notes');
+const c1 = A.tree.children(core.id).find(n => n.kind === 'cause'), deep = A.tree.add('cause', c1.id, 'deep cause'); A.tree.autoLayout();
+ok(deep.y > c1.y && c1.y > core.y && A.tree.children(core.id).find(n => n.kind === 'effect').y < core.y, 'auto layout: effects above, causes below');
+ok(!A.tree.attach(c1.id, deep.id), 'a note cannot be attached under its own descendant');
+core.goal = 'Access improved'; c1.goal = 'Hospital built'; let tr = A.tree.toResults();
+eq(tr.made + '|' + A.P.results.map(r => r.level).sort().join(','), '5|activity,impact,outcome,output,output', 'results chain from the objectives tree');
+eq(A.P.results.find(r => r.level === 'outcome').text, 'Access improved', 'core objective becomes the outcome');
+tr = A.tree.toResults(); eq(tr.made + '|' + tr.updated, '0|5', 'running it again updates instead of duplicating');
+A.tree.remove(c1.id); eq(A.tree.nodeById(deep.id).parent, core.id, 'removing a note re-attaches its children');
+ok(A.tree.table().length === A.tree.get().nodes.length + 1, 'tree table has one row per note');
+A.P = A.buildAzuriya(); S = A.recalc();
+eq(A.tree.summary().nodes, 12, 'Azuriya example carries a problem tree'); tr = A.tree.toResults(); eq(tr.made, 5, 'example tree adds the deeper causes as activities, keeps the existing results'); eq(A.P.results.filter(r => r.level === 'outcome').length, 1, 'still one outcome');
+const hw = A.P.contracts[0], ho = A.contractInfo(hw), hpl = ho.plan;
+ok(hw.plan && hw.plan.conditions === 'fidic-red' && hpl.coefSum === 1, 'planning form filled in the example, coefficients add up to 1');
+eq(hpl.completion, ho.start + 365, 'contractual completion = commencement + time for completion'); eq(Math.round(hpl.contingency), Math.round(ho.base * 0.15), 'contingency 10 % + 5 %');
+hw.changes.push({ id: 9100, type: 'variation', ref: 'VO-01', date: '2027-01-01', desc: 'culvert', estimate: 0, amount: 2000000, days: 30, funded: 'contingency', status: 'approved' });
+hw.plan.claims.push({ id: 9101, ref: 'CL-01', claimant: 'contractor', event: 'late access', clause: '2.1', aware: '2020-01-01', notice: '', detailed: '', amount: 500000, days: 20, status: 'notified' });
+const ho2 = A.contractInfo(hw), p2 = ho2.plan;
+eq(p2.revised, ho.base + 2000000, 'revised price includes the approved variation'); eq(p2.revCompletion, hpl.completion + 30, 'EOT moves the revised completion');
+ok(p2.contUsed === 2000000 && p2.contPct > 0, 'variation funded from contingency is counted as used'); eq(p2.claims[0].noticeDue, A.toDay('2020-01-01') + 28, 'claim notice deadline = aware + 28 days');
+ok(ho2.alerts.some(a => /Claim notice deadline passed/.test(a.text)), 'late claim notice raises an alert'); ok(ho2.alerts.some(a => /Cumulative change/.test(a.text)), 'cumulative change alert (' + Math.round(p2.changePct) + ' %)');
+const cf = A.tableContractForms(); ok(cf.forms.length === A.P.contracts.length + 1 && cf.changes.length === 2 && cf.claims.length === 2, 'contract form, variation and claim tables');
+const raw = JSON.parse(JSON.stringify(A.P)); raw.contracts.forEach(c => { delete c.plan; }); delete raw.tree; A.P = A.normalize(raw); ok(A.P.contracts[0].plan && A.P.contracts[0].plan.claims.length === 0 && A.P.tree.nodes.length === 0, 'older files get an empty form and board');
+A.P = A.buildAzuriya(); A.P.shared = { id: 'x' }; const b3 = A.clone(A.P), l3 = A.clone(A.P), r3 = A.clone(A.P);
+l3.tree.nodes[0].text = 'core by Ann'; l3.tree.nodes.push(Object.assign(A.tree.newNode('cause', 'Ann cause', l3.tree.nodes[0].id), { id: 9200 })); r3.tree.nodes[1].x = 999; r3.tree.nodes.push(Object.assign(A.tree.newNode('cause', 'Bob cause', r3.tree.nodes[0].id), { id: 9201 }));
+r3.contracts[0].plan.claims.push({ id: 9202, ref: 'CL-01', claimant: 'contractor', event: 'x', clause: '', aware: '2027-01-01', notice: '', detailed: '', amount: 1, days: 0, status: 'notified' }); l3.contracts[0].plan.employer = 'Ann employer';
+const mg3 = A.cloud.merge(b3, l3, r3);
+eq(mg3.tree.nodes.length, b3.tree.nodes.length + 2, 'two people adding notes at the same time: both kept'); eq(mg3.tree.nodes[0].text + "|" + mg3.tree.nodes[1].x, 'core by Ann|999', 'note text and position merged');
+eq(mg3.contracts[0].plan.employer + "|" + mg3.contracts[0].plan.claims.length, 'Ann employer|1', 'planning form fields and registers merged');
 
 console.log(fails ? '\n' + fails + ' FAILED' : '\nall passed');
 process.exit(fails ? 1 : 0);

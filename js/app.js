@@ -7,6 +7,7 @@ var A = globalThis.A = globalThis.A || {};
     return [
       { id: 'dashboard', name: L('Dashboard', 'Tableau de bord'), fixed: true },
       { id: 'g-project', name: L('Project', 'Projet'), fixed: true, subs: [['project', L('General information', 'Informations générales')], ['proj-time', L('Time-related definitions', 'Définitions liées au temps')], ['proj-budget', L('Budget-related definitions', 'Définitions liées au budget')], ['proj-sharing', L('Sharing & data', 'Partage et données')]] },
+      { id: 'g-design', name: L('Design', 'Conception'), subs: [['problemtree', L('Problem tree', 'Arbre à problèmes')], ['objectives', L('Objectives tree', 'Arbre des objectifs')]] },
       { id: 'g-definition', name: L('Definition', 'Définition'), subs: [['definition', L('Definition & results', 'Définition et résultats')], ['stakeholders', L('Stakeholders', 'Parties prenantes')], ['risks', L('Risks & issues', 'Risques et problèmes')]] },
       { id: 'g-planning', name: L('Planning', 'Planification'), subs: [['wbs', 'WBS'], ['gantt', 'Gantt'], ['resources', L('Resources', 'Ressources')]] },
       { id: 'g-contracts', name: L('Contract Management', 'Gestion des contrats'), subs: [['procurement', L('Procurement', 'Passation')], ['contracts', L('Contracts', 'Contrats')]] },

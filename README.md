@@ -20,6 +20,13 @@ Projects are kept in the browser and saved to `.atlas` files.
   with indicators and assumptions linked to WBS components, KPIs; stakeholder analysis grid, power / interest matrix,
   engagement sheets and communication plan; risk register with P × I matrix, response control plan, EMV reserves
   and issue log. All exported to Excel and the printed report.
+- **Version 2.3**: a **Design** category before Definition with a Miro-like **problem tree** board (sticky notes
+  for the core problem, its causes and effects, moved and written live by every participant of a shared project)
+  and an **objectives tree** (positive statement of each note) that builds the results chain of the logical framework;
+  the contract detail is now the SETYM **contract planning form**, sections A to N (identification, parties, price and
+  payment terms, provisional sums and contingency, price adjustment, schedule and milestones, securities and insurance,
+  quality, performance / key personnel / ESHS, variation orders, claims with FIDIC deadlines, disputes, contract risks,
+  approval and closure) with the automatic figures, alerts, a printable form and Excel sheets.
 - **Version 2.2**: WBS drag and drop fixed (any box can be dropped on any other, the canvas scrolls near the edges);
   Gantt columns can be resized, several tasks can be selected by dragging down the row numbers and indented with Tab;
   earned value progress entry shows actual start, actual finish and remaining days, and gains an Indicators section
@@ -51,11 +58,12 @@ Projects are kept in the browser and saved to `.atlas` files.
 |---|---|
 | `js/core.js` | dates, working calendar, data model, undo, autosave |
 | `js/schedule.js` | scheduling engine, costs, cash flow, task operations |
-| `js/procure.js` | procurement methods and steps, contract figures and alerts |
+| `js/procure.js` | procurement methods and steps, contract figures, planning form and alerts |
 | `js/io.js` | MS Project XML, Excel / CSV, report tables |
 | `js/example.js` | the Azuriya example |
 | `js/evm.js` | earned value calculations, EVM Tracker import, ABCDE example |
 | `js/pm.js`, `js/ui-pm.js` | project definition, logical framework, stakeholders, risks and issues |
+| `js/tree.js`, `js/ui-tree.js` | problem tree and objectives tree board |
 | `js/cloud.js`, `js/config.js` | online shared projects and their settings |
 | `supabase/setup.sql` | database script for online sharing |
 | `js/ui*.js`, `js/app.js` | screens |

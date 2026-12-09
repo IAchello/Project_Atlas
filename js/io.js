@@ -218,6 +218,30 @@ A.tableContracts = function () {
       c.estimate, c.amount, o.revised, o.paid, o.balance, A.toISO(o.launch), c.sign || A.toISO(o.signPlan), A.toISO(o.start), A.toISO(o.end), A.toISO(o.revEnd), Math.round(o.pct), name(A.cstatuses(), c.status)];
   }));
 };
+/* planning form fields of every contract, one row per contract; the variation and claim registers of all contracts */
+A.tableContractForms = function () {
+  var L = A.L, lists = A.planLists(), nm = function (list, id) { var x = list.find(function (y) { return y.id === id; }); return x && x.id !== '' ? x.name : ''; };
+  var forms = [[L('Ref.', 'Réf.'), L('Contract', 'Contrat'), L('Programme', 'Programme'), L('Financing source', 'Source de financement'), L('Loan no.', 'N° de prêt'), L('Plan reference', 'Réf. plan'), L('Conditions of contract', 'Conditions du contrat'), L('Governing law', 'Droit'), L('Language', 'Langue'), L('Signature', 'Signature'), L('Effective', 'Entrée en vigueur'), L('Commencement', 'Démarrage'),
+    L('Employer', 'Maître d’ouvrage'), L('Contract manager', 'Gestionnaire'), L('Engineer', 'Ingénieur'), L('Contractor', 'Entreprise'), L('JV', 'Groupement'), L('Representative', 'Représentant'), L('Subcontractors', 'Sous-traitants'), L('Approval limits', 'Limites d’approbation'),
+    L('Accepted amount', 'Montant accepté'), L('Tax treatment', 'Régime fiscal'), L('Tax amount', 'Taxes'), L('Total incl. taxes', 'Total TTC'), L('Budget line', 'Ligne budgétaire'), L('Payment basis', 'Base de paiement'), L('Certification days', 'Jours certification'), L('Payment days', 'Jours paiement'), L('Advance %', 'Avance %'), L('Retention %', 'Retenue %'), L('Retention limit %', 'Plafond retenue %'),
+    L('Dayworks', 'Régie'), L('Physical contingency %', 'Imprévus physiques %'), L('Price contingency %', 'Imprévus financiers %'), L('Total contingency', 'Total imprévus'), L('Contingency used', 'Imprévus consommés'), L('Price adjustment', 'Révision des prix'), L('Base date', 'Date de base'),
+    L('Time for completion (days)', 'Délai (jours)'), L('Contractual completion', 'Achèvement contractuel'), L('EOT (days)', 'Prolongations (jours)'), L('Revised completion', 'Achèvement révisé'), L('Delay damages', 'Pénalités'), L('DNP (days)', 'Garantie (jours)'),
+    L('Approved variations', 'Modifications approuvées'), L('Pending variations', 'En attente'), L('Revised price', 'Prix révisé'), L('Change %', 'Écart %'), L('Claims (amount)', 'Réclamations (montant)'), L('Disputes', 'Litiges'), L('Taking-over', 'Réception'), L('Final rating', 'Évaluation finale')]];
+  var changes = [[L('Contract', 'Contrat'), L('No.', 'N°'), L('Date', 'Date'), L('Kind', 'Nature'), L('Origin', 'Origine'), L('Description', 'Description'), L('Estimated', 'Estimé'), L('Agreed', 'Convenu'), L('Days', 'Jours'), L('Funded from', 'Financé sur'), L('Approved by', 'Approuvé par'), L('Status', 'Statut')]];
+  var claims = [[L('Contract', 'Contrat'), L('No.', 'N°'), L('Claimant', 'Demandeur'), L('Event', 'Événement'), L('Clause', 'Clause'), L('Aware on', 'Connaissance'), L('Notice', 'Notification'), L('Notice deadline', 'Échéance de notification'), L('Detailed claim', 'Réclamation détaillée'), L('Detailed deadline', 'Échéance détaillée'), L('Amount', 'Montant'), L('EOT (days)', 'Prolongation (jours)'), L('Status', 'Statut')]];
+  A.P.contracts.forEach(function (c) {
+    var o = A.contractInfo(c), pl = A.contractPlan(c, o), p = c.plan, cn = (c.ref ? c.ref + ' ' : '') + c.title;
+    forms.push([c.ref, c.title, p.program || A.P.name, p.finSource || A.P.financier, p.loan, p.planRef, nm(lists.conditions, p.conditions), p.law, p.language, c.sign, p.effective, A.toISO(o.start),
+      p.employer, p.manager, p.engineer, c.contractor, p.jv, p.rep, p.subs, p.limits,
+      o.base, nm(lists.tax, p.tax), +p.taxAmount || 0, pl.totalTax, p.budgetLine, nm(lists.payBasis, p.payBasis), +p.certDays || 0, +p.payDays || 0, c.advPct, c.retPct, +p.retLimit || 0,
+      +p.dayworks || 0, +p.physCont || 0, +p.priceCont || 0, pl.contingency, pl.contUsed, p.adjust ? L('Yes', 'Oui') : L('No', 'Non'), p.baseDate,
+      +p.timeDays || 0, A.toISO(pl.completion), pl.eot, A.toISO(pl.revCompletion), p.ldRate, +p.dnp || 0,
+      pl.approved, pl.pending, pl.revised, Math.round(pl.changePct * 10) / 10, pl.claimed, p.disputes.length, p.takingOver, nm(lists.rating, p.rating)]);
+    c.changes.forEach(function (x) { changes.push([cn, x.ref, x.date, A.changeName(x.type), nm(lists.voOrigin, x.origin), x.desc, +x.estimate || 0, +x.amount || 0, +x.days || 0, nm(lists.funded, x.funded), x.approvedBy || '', x.status]); });
+    pl.claims.forEach(function (x) { claims.push([cn, x.k.ref, nm(lists.claimant, x.k.claimant), x.k.event, x.k.clause, x.k.aware, x.k.notice, A.toISO(x.noticeDue), x.k.detailed, A.toISO(x.detailDue), +x.k.amount || 0, +x.k.days || 0, nm(lists.claimStatus, x.k.status)]); });
+  });
+  return { forms: forms, changes: changes, claims: claims };
+};
 A.tablePayments = function () {
   var L = A.L, rows = [[L('Contract', 'Contrat'), L('Payment', 'Paiement'), L('Due date', 'Échéance'), L('Amount', 'Montant'), L('Status', 'Statut'), L('Paid on', 'Payé le'), L('Amount paid', 'Montant payé')]];
   A.P.contracts.forEach(function (c) { c.payments.forEach(function (pm) { rows.push([(c.ref ? c.ref + ' ' : '') + c.title, pm.label, pm.due, pm.amount, pm.status, pm.paidDate, pm.status === 'paid' ? (pm.paid || pm.amount) : '']); }); });
@@ -368,6 +392,8 @@ A.exportContractsXLSX = function (list) {
   try {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(A.tableContracts()), L('Contracts', 'Contrats'));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(A.tablePayments()), L('Payments', 'Paiements'));
+    var ct = A.tableContractForms(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ct.forms), L('Contract forms', 'Formulaires'));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ct.changes), L('Variations', 'Modifications')); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ct.claims), L('Claims', 'Réclamations'));
   } finally { A.P.contracts = all; }
   XLSX.writeFile(wb, A.fileName(L(' - contracts.xlsx', ' - contrats.xlsx')));
 };
@@ -383,11 +409,13 @@ A.exportXLSX = function () {
   sheet(L('Resources', 'Ressources'), A.tableResources(), [34]);
   sheet(L('Contracts', 'Contrats'), A.tableContracts(), [8, 44, 24]);
   sheet(L('Payments', 'Paiements'), A.tablePayments(), [44, 30]);
+  if (A.P.contracts.length) { var ct = A.tableContractForms(); sheet(L('Contract forms', 'Formulaires de contrat'), ct.forms, [8, 40]); if (ct.changes.length > 1) sheet(L('Variations', 'Modifications'), ct.changes, [8, 40]); if (ct.claims.length > 1) sheet(L('Claims', 'Réclamations'), ct.claims, [8, 40]); }
   sheet(L('Budget', 'Budget'), A.tableBudget(), [50]);
   sheet(L('Cash flow by category', 'Trésorerie par catégorie'), A.tableCashflowRows('month', 'category'), [30]);
   sheet(L('Cash flow by component', 'Trésorerie par composante'), A.tableCashflowRows('month', 'component'), [50]);
   if ((A.P.statuses || []).length) sheet(L('Earned value', 'Valeur acquise'), A.evm.table(), [14]);
   var pm = A.pm.tables();
+  if (A.tree.get().nodes.length) sheet(L('Problem tree', 'Arbre à problèmes'), A.tree.table(), [8, 14, 60, 60, 40]);
   if ((A.P.stakeholders || []).length) sheet(L('Stakeholders', 'Parties prenantes'), pm.stakeholders, [28, 12, 40]);
   if ((A.P.results || []).length) sheet(L('Results framework', 'Cadre de résultats'), pm.results, [22, 44, 30, 40]);
   if ((A.P.kpis || []).length) sheet('KPI', pm.kpis, [44]);

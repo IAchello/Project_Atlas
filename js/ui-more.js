@@ -50,7 +50,7 @@ var A = globalThis.A = globalThis.A || {};
     });
     det.appendChild(grid);
     det.appendChild(h('div.list-bar', A.btn('expand', L('Show everything', 'Tout afficher'), function () { ui.hidden = new Set(); A.setShown('dashboard', true); }, { ghost: true }),
-      A.btn(null, L('Planning only', 'Planification seulement'), function () { ui.hidden = new Set(['g-definition', 'g-contracts', 'evm']); A.setShown('g-planning', true); }, { ghost: true, title: L('Project, WBS, Gantt, resources, budget and reports', 'Projet, WBS, Gantt, ressources, budget et rapports') })));
+      A.btn(null, L('Planning only', 'Planification seulement'), function () { ui.hidden = new Set(['g-design', 'g-definition', 'g-contracts', 'evm']); A.setShown('g-planning', true); }, { ghost: true, title: L('Project, WBS, Gantt, resources, budget and reports', 'Projet, WBS, Gantt, ressources, budget et rapports') })));
     return det;
   };
   A.views.dashboard = function (root) {
@@ -238,6 +238,14 @@ var A = globalThis.A = globalThis.A || {};
         })), { num: false, cls: 'tight' }),
         al.length ? h('div', h('h3', L('Alerts', 'Alertes')), h('ul', al.map(function (a) { return h('li', (a.contract.ref || a.contract.title) + ' — ' + a.text); }))) : null), true);
     }
+    if (r.tree && A.tree.get().nodes.length) {
+      page(L('Problem tree', 'Arbre à problèmes'), h('div.fit', { html: A.treeSVG(false).svg.replace(/ width="[^"]*" height="[^"]*"/, '') }), true);
+      if (A.tree.summary().withGoal) page(L('Objectives tree', 'Arbre des objectifs'), h('div.fit', { html: A.treeSVG(true).svg.replace(/ width="[^"]*" height="[^"]*"/, '') }), true);
+      page(L('Problem and objectives analysis', 'Analyse des problèmes et des objectifs'), A.simpleTable(A.tree.table(), { num: false, cls: 'tight wrap' }), true);
+    }
+    if (r.forms && P.contracts.length) {
+      P.contracts.forEach(function (c) { if (r.contractForm && r.contractForm !== 'all' && r.contractForm !== c.id) return; page(L('Contract planning form — ', 'Formulaire de planification du contrat — ') + (c.ref ? c.ref + ' · ' : '') + c.title, A.contractFormPage(c)); });
+    }
     if (r.definition && ((P.results || []).length || (P.definition && (P.definition.goal || P.definition.problem)))) {
       var d = A.pm.definition(), defRows = [[L('Problem or need', 'Problème ou besoin'), d.problem], [L('Goal (impact)', 'Finalité (impact)'), d.goal], [L('Beneficiaries', 'Bénéficiaires'), d.beneficiaries], [L('Scope', 'Périmètre'), d.scope], [L('Out of scope', 'Hors périmètre'), d.exclusions], [L('Success criteria', 'Critères de succès'), d.success], [L('Constraints', 'Contraintes'), d.constraints]].filter(function (x) { return x[1]; });
       page(L('Project definition', 'Définition du projet'), h('div', defRows.length ? h('table.data.deftab', h('tbody', defRows.map(function (x) { return h('tr', h('th', x[0]), h('td', x[1])); }))) : null, h('h3', L('Results chain', 'Chaîne de résultats')), A.resultsChain()));
@@ -275,10 +283,12 @@ var A = globalThis.A = globalThis.A || {};
   A.views.reports = function (root) {
     var r = A.ui.report;
     var opts = [['summary', L('Project summary', 'Synthèse du projet')], ['wbs', L('WBS diagram', 'Diagramme WBS')], ['dictionary', L('WBS dictionary', 'Dictionnaire du WBS')], ['gantt', L('Gantt chart', 'Diagramme de Gantt')],
-      ['budget', L('Budget', 'Budget')], ['cashflow', L('Cash-flow plan', 'Plan de trésorerie')], ['procurement', L('Procurement plan', 'Plan de passation')], ['contracts', L('Contract status', 'Suivi des contrats')], ['evm', L('Earned value', 'Valeur acquise')], ['definition', L('Definition & logframe', 'Définition et cadre logique')], ['stakeholders', L('Stakeholders', 'Parties prenantes')], ['risks', L('Risks & issues', 'Risques et problèmes')]];
+      ['budget', L('Budget', 'Budget')], ['cashflow', L('Cash-flow plan', 'Plan de trésorerie')], ['procurement', L('Procurement plan', 'Plan de passation')], ['contracts', L('Contract status', 'Suivi des contrats')], ['forms', L('Contract planning forms', 'Formulaires de planification des contrats')], ['evm', L('Earned value', 'Valeur acquise')], ['tree', L('Problem tree', 'Arbre à problèmes')], ['definition', L('Definition & logframe', 'Définition et cadre logique')], ['stakeholders', L('Stakeholders', 'Parties prenantes')], ['risks', L('Risks & issues', 'Risques et problèmes')]];
     root.appendChild(h('div.toolbar.noprint',
       h('div.tg', A.btn('print', L('Print or save as PDF', 'Imprimer ou enregistrer en PDF'), function () { if (!A.blocked()) window.print(); }, { primary: true })),
-      h('div.tg', opts.map(function (o) { return h('label.chk', h('input', { type: 'checkbox', checked: r[o[0]], onchange: function (e) { r[o[0]] = e.target.checked; A.refresh(); } }), o[1]); })),
+      h('div.tg', opts.map(function (o) { return h('label.chk', h('input', { type: 'checkbox', checked: r[o[0]], onchange: function (e) { r[o[0]] = e.target.checked; A.refresh(); } }), o[1]); }),
+        r.forms && A.P.contracts.length ? h('select.in.sm', { title: L('Which contract forms to print', 'Formulaires à imprimer'), onchange: function (e) { r.contractForm = e.target.value === 'all' ? 'all' : +e.target.value; A.refresh(); } },
+          h('option', { value: 'all', selected: !r.contractForm || r.contractForm === 'all' }, L('All contracts', 'Tous les contrats')), A.P.contracts.map(function (c) { return h('option', { value: c.id, selected: r.contractForm === c.id }, (c.ref ? c.ref + ' · ' : '') + c.title); })) : null),
       h('div.tg', A.btn('down2', 'Excel', function () { A.exportXLSX(); }), A.btn('down2', 'CSV', function () { A.download(A.fileName('.csv'), A.toCSV(A.tableTasks()), 'text/csv'); }, { title: L('Task list as CSV', 'Liste des tâches en CSV') }))));
     root.appendChild(h('p.muted.pad.noprint', L('Preview of the printed report. The Gantt chart follows what is folded or unfolded in the Gantt tab. In the print dialog choose “Save as PDF” to get a PDF file.',
       'Aperçu du rapport imprimé. Le Gantt suit ce qui est réduit ou développé dans l’onglet Gantt. Dans la boîte d’impression, choisir « Enregistrer au format PDF » pour obtenir un fichier PDF.')));

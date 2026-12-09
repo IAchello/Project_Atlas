@@ -224,31 +224,15 @@ A.contractInfo = function (c) {
     var ex = A.toDay(g.expiry); if (ex == null || g.status === 'released') return;
     var gname = A.guaranteeName(g.type);
     if (ex < today) o.alerts.push({ level: 'bad', text: gname + A.L(' has expired (', ' expirée (') + A.fmtDate(ex) + ')' });
-    else if (ex - today <= 30) o.alerts.push({ level: 'warn', text: gname + A.L(' expires in ', ' expire dans ') + (ex - today) + A.L(' days', ' jours') });
+    else if (ex - today <= (+g.alertDays || 30)) o.alerts.push({ level: 'warn', text: gname + A.L(' expires in ', ' expire dans ') + (ex - today) + A.L(' days', ' jours') });
     else if (g.type !== 'bid' && o.revEnd != null && ex < o.revEnd) o.alerts.push({ level: 'warn', text: gname + A.L(' expires before the contract end date', ' expire avant la fin du contrat') });
   });
   if (o.revEnd != null && o.revEnd < today && c.status !== 'completed' && c.status !== 'terminated' && (c.status === 'ongoing' || c.status === 'signed'))
     o.alerts.push({ level: 'bad', text: A.L('Contract end date has passed', 'La date de fin du contrat est dépassée') });
   if (o.scheduled && Math.abs(o.scheduled - o.revised) > 0.5)
     o.alerts.push({ level: 'info', text: A.L('Payment schedule differs from the revised amount by ', "L'échéancier diffère du montant révisé de ") + A.money(o.scheduled - o.revised) });
+  if (c.plan) { var pl = A.contractPlan(c, o); o.plan = pl; pl.alerts.forEach(function (a) { o.alerts.push(a); }); }
   return o;
-};
-A.guaranteeName = function (type) {
-  return {
-    bid: A.L('Bid security', 'Garantie de soumission'),
-    advance: A.L('Advance payment guarantee', "Garantie de restitution d'avance"),
-    performance: A.L('Performance guarantee', 'Garantie de bonne exécution'),
-    retention: A.L('Retention money guarantee', 'Garantie de retenue')
-  }[type] || type;
-};
-A.changeName = function (type) {
-  return {
-    amendment: A.L('Amendment', 'Avenant'),
-    variation: A.L('Variation order', 'Ordre de modification'),
-    extension: A.L('Extension of time', 'Prolongation de délai'),
-    claim: A.L('Claim', 'Réclamation'),
-    penalty: A.L('Penalty / liquidated damages', 'Pénalité de retard')
-  }[type] || type;
 };
 /* Build a standard payment schedule: advance at start, equal interim payments, retention released at the end.
    Called inside A.edit. */
@@ -287,3 +271,114 @@ A.phasePayments = function (periods) {
   });
   return { plan: plan, paid: paid };
 };
+
+/* ---------- contract planning form (version 2.3): sections A to N of the SETYM contract planning form ---------- */
+A.newContractPlan = function () {
+  return {
+    /* A identification */ program: '', finSource: '', loan: '', planRef: '', conditions: '', law: '', language: '', effective: '',
+    /* B parties */ employer: '', manager: '', engineer: '', jv: '', rep: '', subs: '', limits: '',
+    /* C price and payment */ cur2: '', fxAmount: 0, fxRate: '', tax: 'excl', taxAmount: 0, budgetLine: '', payBasis: '', certDays: 28, payDays: 56, lateRate: '', advStart: 20, advRate: 25, minIpc: 0, retLimit: 5, retRelease: '', retGuarantee: '',
+    /* D sums and contingency */ dayworks: 0, physCont: 10, priceCont: 5, contHolder: '', contApproval: '', contAlert: 75, provSums: [],
+    /* E price adjustment */ adjust: false, adjMethod: '', baseDate: '', adjFreq: '', coefA: 0.15, adjCap: '', indexSource: '', indices: [],
+    /* F schedule */ timeDays: 0, sectional: false, progDue: 28, progApproved: '', progFreq: '', ldRate: '', ldCap: 10, bonus: '', dnp: 365,
+    /* H quality */ qpDue: '', qpApproved: '', itp: '', qAuthority: '', holdPoints: '', matApproval: '', testsCompletion: '', ncr: '',
+    /* I performance, personnel, ESHS */ reportDay: 10, cesmp: '', grievance: false, evalFreq: '', kpis: [], personnel: [],
+    /* J variations */ voProcedure: '', voAlert: 10, voAmend: 15, veShare: 50,
+    /* K claims */ noticeDays: 28, detailDays: 84, determDays: 42, claimAlert: 7, claims: [],
+    /* L disputes */ board: '', members: '', boardDays: 84, nodDays: 28, amicableDays: 28, arbRules: '', seat: '', disputes: [],
+    /* M contract risks */ risks: [],
+    /* N documents, approval and closure */ preparedBy: '', reviewedBy: '', approvedBy: '', donorNO: '', attachments: '', takingOver: '', finalCert: '', released: false, rating: '', lessons: ''
+  };
+};
+A.planLists = function () {
+  var L = A.L, o = function (pairs) { return [{ id: '', name: L('Select…', 'Choisir…') }].concat(pairs.map(function (p) { return { id: p[0], name: p[1] }; })); };
+  return {
+    conditions: o([['fidic-red', L('FIDIC Red Book (works, employer design)', 'FIDIC Livre rouge (travaux, conception du maître d’ouvrage)')], ['fidic-yellow', L('FIDIC Yellow Book (design-build)', 'FIDIC Livre jaune (conception-construction)')], ['fidic-silver', L('FIDIC Silver Book (EPC / turnkey)', 'FIDIC Livre argent (EPC / clé en main)')], ['fidic-white', L('FIDIC White Book (consultants)', 'FIDIC Livre blanc (consultants)')], ['wb-sbd', L('World Bank standard bidding document', 'Dossier type de la Banque mondiale')], ['national', L('National standard conditions', 'Conditions générales nationales')], ['other', L('Other', 'Autre')]]),
+    tax: o([['excl', L('Amount excludes taxes', 'Montant hors taxes')], ['incl', L('Amount includes taxes', 'Montant toutes taxes comprises')], ['exempt', L('Exempt (financing agreement)', 'Exonéré (accord de financement)')]]),
+    payBasis: o([['measured', L('Measured quantities (unit prices)', 'Quantités mesurées (prix unitaires)')], ['milestones', L('Milestones / deliverables', 'Jalons / livrables')], ['monthly', L('Monthly progress (lump sum)', 'Avancement mensuel (forfait)')], ['time', L('Time spent and expenses', 'Temps passé et dépenses')], ['delivery', L('On delivery and acceptance', 'À la livraison et à la réception')]]),
+    retRelease: o([['half-to', L('Half at taking-over, half at the end of the defects period', 'Moitié à la réception, moitié à la fin de la garantie')], ['all-dnp', L('All at the end of the defects notification period', 'Tout à la fin du délai de garantie')], ['all-to', L('All at taking-over against a guarantee', 'Tout à la réception contre garantie')], ['other', L('Other', 'Autre')]]),
+    holder: o([['employer', L('Employer', 'Maître d’ouvrage')], ['piu', L('Project implementation unit', 'Unité de gestion du projet')], ['ministry', L('Ministry of Finance', 'Ministère des Finances')], ['donor', L('Donor (unallocated category)', 'Bailleur (catégorie non allouée)')]]),
+    adjMethod: o([['formula', L('Formula with indices (FIDIC 13.7)', 'Formule à indices (FIDIC 13.7)')], ['actual', L('Actual cost changes (legislation)', 'Variations réelles de coût (législation)')], ['fixed', L('Fixed percentage per year', 'Pourcentage fixe par an')]]),
+    freq: o([['monthly', L('Monthly', 'Mensuel')], ['quarterly', L('Quarterly', 'Trimestriel')], ['ipc', L('With each interim payment', 'À chaque décompte')], ['yearly', L('Yearly', 'Annuel')]]),
+    progFreq: o([['monthly', L('Monthly', 'Mensuel')], ['quarterly', L('Quarterly', 'Trimestriel')], ['change', L('After every change', 'À chaque changement')]]),
+    voProcedure: o([['instruct', L('Engineer instructs, then values (FIDIC 13.3)', 'L’ingénieur instruit, puis évalue (FIDIC 13.3)')], ['proposal', L('Contractor proposal, then approval', 'Proposition de l’entreprise, puis approbation')], ['amendment', L('Formal amendment for every change', 'Avenant formel pour chaque changement')]]),
+    voOrigin: o([['employer', L('Employer instruction', 'Instruction du maître d’ouvrage')], ['engineer', L('Engineer instruction', 'Instruction de l’ingénieur')], ['contractor', L('Contractor proposal', 'Proposition de l’entreprise')], ['unforeseen', L('Unforeseen conditions', 'Conditions imprévues')], ['claim', L('Agreed claim', 'Réclamation acceptée')], ['ve', L('Value engineering', 'Ingénierie de la valeur')]]),
+    funded: o([['contract', L('Within the contract price', 'Dans le prix du contrat')], ['provsum', L('Provisional sum', 'Somme provisionnelle')], ['contingency', L('Contingency', 'Imprévus')], ['budget', L('Additional budget', 'Budget supplémentaire')]]),
+    claimant: o([['contractor', L('Contractor', 'Entreprise')], ['employer', L('Employer', 'Maître d’ouvrage')]]),
+    claimStatus: o([['notified', L('Notified', 'Notifiée')], ['detailed', L('Fully detailed claim submitted', 'Réclamation détaillée soumise')], ['determination', L('Under determination', 'En cours de décision')], ['agreed', L('Agreed', 'Acceptée')], ['rejected', L('Rejected', 'Rejetée')], ['dispute', L('Referred to dispute', 'Portée en litige')], ['withdrawn', L('Withdrawn', 'Retirée')]]),
+    board: o([['dab1', L('Standing board, one member', 'Comité permanent, un membre')], ['dab3', L('Standing board, three members', 'Comité permanent, trois membres')], ['adhoc', L('Ad hoc board', 'Comité ad hoc')], ['none', L('None (direct amicable settlement)', 'Aucun (règlement amiable direct)')]]),
+    arbRules: o([['icc', 'ICC'], ['uncitral', L('UNCITRAL', 'CNUDCI')], ['ohada', L('OHADA (CCJA)', 'OHADA (CCJA)')], ['national', L('National arbitration rules', 'Règles nationales d’arbitrage')], ['courts', L('National courts', 'Tribunaux nationaux')]]),
+    disputeStatus: o([['open', L('Open', 'Ouvert')], ['decided', L('Board decision issued', 'Décision du comité rendue')], ['settled', L('Settled', 'Réglé')], ['arbitration', L('In arbitration', 'En arbitrage')], ['closed', L('Closed', 'Clos')]]),
+    rating: o([['excellent', L('Excellent', 'Excellent')], ['satisfactory', L('Satisfactory', 'Satisfaisant')], ['partial', L('Partially satisfactory', 'Partiellement satisfaisant')], ['unsatisfactory', L('Unsatisfactory', 'Insatisfaisant')]]),
+    riskCat: o([['schedule', L('Schedule', 'Délais')], ['cost', L('Cost', 'Coût')], ['quality', L('Quality', 'Qualité')], ['eshs', L('ESHS', 'ESHS')], ['legal', L('Legal / contractual', 'Juridique / contractuel')], ['financial', L('Financial', 'Financier')], ['performance', L('Contractor performance', 'Performance de l’entreprise')]]),
+    riskStatus: o([['open', L('Open', 'Ouvert')], ['monitored', L('Monitored', 'Surveillé')], ['occurred', L('Occurred', 'Survenu')], ['closed', L('Closed', 'Fermé')]])
+  };
+};
+A.guaranteeName = function (type) {
+  return {
+    bid: A.L('Bid security', 'Garantie de soumission'),
+    advance: A.L('Advance payment guarantee', "Garantie de restitution d'avance"),
+    performance: A.L('Performance security', 'Garantie de bonne exécution'),
+    retention: A.L('Retention money guarantee', 'Garantie de retenue'),
+    eshs: A.L('ESHS performance security', 'Garantie de performance ESHS'),
+    car: A.L("Contractor's all risks insurance", 'Assurance tous risques chantier'),
+    tpl: A.L('Third-party liability insurance', 'Assurance responsabilité civile'),
+    wc: A.L("Workers' compensation insurance", 'Assurance accidents du travail'),
+    pi: A.L('Professional indemnity insurance', 'Assurance responsabilité professionnelle')
+  }[type] || type;
+};
+A.guaranteeTypes = function () { return ['bid', 'advance', 'performance', 'retention', 'eshs', 'car', 'tpl', 'wc', 'pi'].map(function (x) { return { id: x, name: A.guaranteeName(x) }; }); };
+A.changeName = function (type) {
+  return {
+    amendment: A.L('Amendment', 'Avenant'),
+    variation: A.L('Variation order', 'Ordre de modification'),
+    extension: A.L('Extension of time', 'Prolongation de délai'),
+    adjustment: A.L('Price adjustment', 'Révision de prix'),
+    claim: A.L('Claim', 'Réclamation'),
+    penalty: A.L('Delay damages / penalty', 'Pénalité de retard')
+  }[type] || type;
+};
+A.changeTypes = function () { return ['variation', 'amendment', 'extension', 'adjustment', 'claim', 'penalty'].map(function (x) { return { id: x, name: A.changeName(x) }; }); };
+/* figures computed from the planning form (the "Auto" fields); o = A.contractInfo(c) */
+A.contractPlan = function (c, o) {
+  o = o || A.contractInfo(c);
+  var p = c.plan || (c.plan = A.newContractPlan()), today = A.toDay(A.P.statusDate) || A.toDay(A.todayISO()), r = { p: p };
+  r.base = o.base; r.tax = p.tax === 'excl' ? (+p.taxAmount || 0) : 0; r.totalTax = p.tax === 'incl' ? r.base : r.base + r.tax;
+  r.contingency = r.base * ((+p.physCont || 0) + (+p.priceCont || 0)) / 100;
+  r.approved = 0; r.pending = 0; r.adjust = 0; r.contUsed = 0; r.provUsed = 0;
+  c.changes.forEach(function (ch) {
+    if (ch.type === 'penalty') return;
+    if (ch.status === 'approved') { if (ch.type === 'adjustment') r.adjust += +ch.amount || 0; else { r.approved += +ch.amount || 0; if (ch.funded === 'contingency') r.contUsed += +ch.amount || 0; } }
+    else if (ch.status !== 'rejected') r.pending += Math.abs(+ch.amount || ch.estimate || 0);
+  });
+  r.revised = r.base + r.approved + r.adjust; r.changePct = r.base ? (r.revised - r.base) / r.base * 100 : 0;
+  r.contPct = r.contingency ? r.contUsed / r.contingency * 100 : 0;
+  r.provTotal = 0; r.provInstructed = 0; (p.provSums || []).forEach(function (s) { r.provTotal += +s.amount || 0; r.provInstructed += +s.instructed || 0; });
+  r.coefSum = +p.coefA || 0; (p.indices || []).forEach(function (i) { r.coefSum += +i.coef || 0; });
+  var start = o.start;
+  r.completion = start != null && +p.timeDays ? start + Math.round(+p.timeDays) : o.end;
+  r.eot = o.days; r.revCompletion = r.completion != null ? r.completion + r.eot : null;
+  r.dnpEnd = r.revCompletion != null && +p.dnp ? r.revCompletion + Math.round(+p.dnp) : null;
+  r.progDue = start != null && +p.progDue ? start + Math.round(+p.progDue) : null;
+  r.claims = (p.claims || []).map(function (k) {
+    var aware = A.toDay(k.aware), x = { k: k, noticeDue: aware != null ? aware + (+p.noticeDays || 0) : null, detailDue: aware != null ? aware + (+p.detailDays || 0) : null };
+    var detail = A.toDay(k.detailed); x.determDue = detail != null ? detail + (+p.determDays || 0) : null;
+    x.late = !k.notice && x.noticeDue != null && x.noticeDue < today; x.soon = !k.notice && x.noticeDue != null && !x.late && x.noticeDue - today <= (+p.claimAlert || 0);
+    return x;
+  });
+  r.claimed = 0; r.claimedDays = 0; r.claims.forEach(function (x) { if (x.k.status !== 'rejected' && x.k.status !== 'withdrawn') { r.claimed += +x.k.amount || 0; r.claimedDays += +x.k.days || 0; } });
+  r.disputes = (p.disputes || []).map(function (d) { var ref = A.toDay(d.referred), dec = A.toDay(d.decision); return { d: d, decisionDue: ref != null ? ref + (+p.boardDays || 0) : null, nodDue: dec != null ? dec + (+p.nodDays || 0) : null }; });
+  r.kpiWeight = 0; (p.kpis || []).forEach(function (k) { r.kpiWeight += +k.weight || 0; });
+  r.alerts = [];
+  if (r.contingency && r.contPct >= (+p.contAlert || 100)) r.alerts.push({ level: 'warn', text: A.L('Contingency used: ', 'Imprévus consommés : ') + Math.round(r.contPct) + ' %' });
+  if (r.base && Math.abs(r.changePct) >= (+p.voAmend || 1e9)) r.alerts.push({ level: 'bad', text: A.L('Cumulative change ', 'Changement cumulé ') + A.fmtNum(r.changePct, 1) + A.L(' %: a contract amendment is required', ' % : un avenant au contrat est requis') });
+  else if (r.base && Math.abs(r.changePct) >= (+p.voAlert || 1e9)) r.alerts.push({ level: 'warn', text: A.L('Cumulative change reaches ', 'Le changement cumulé atteint ') + A.fmtNum(r.changePct, 1) + ' %' });
+  r.claims.forEach(function (x) { if (x.late) r.alerts.push({ level: 'bad', text: A.L('Claim notice deadline passed: ', 'Délai de notification de réclamation dépassé : ') + (x.k.ref || '') + ' ' + (x.k.event || '') }); else if (x.soon) r.alerts.push({ level: 'warn', text: A.L('Claim notice due by ', 'Réclamation à notifier avant le ') + A.fmtDate(x.noticeDue) + ': ' + (x.k.ref || '') + ' ' + (x.k.event || '') }); });
+  r.disputes.forEach(function (x) { if (x.d.status === 'open' && x.decisionDue != null && x.decisionDue < today) r.alerts.push({ level: 'warn', text: A.L('Dispute board decision overdue: ', 'Décision du comité de règlement en retard : ') + (x.d.ref || '') }); });
+  if (p.adjust && (p.indices || []).length && Math.abs(r.coefSum - 1) > 0.005) r.alerts.push({ level: 'info', text: A.L('Price adjustment coefficients add up to ', 'Les coefficients de révision totalisent ') + A.fmtNum(r.coefSum, 2) + A.L(' instead of 1', ' au lieu de 1') });
+  if ((p.kpis || []).length && Math.abs(r.kpiWeight - 100) > 0.5) r.alerts.push({ level: 'info', text: A.L('KPI weights add up to ', 'Les pondérations des KPI totalisent ') + A.fmtNum(r.kpiWeight) + ' %' });
+  if (r.progDue != null && !p.progApproved && r.progDue < today && (c.status === 'signed' || c.status === 'ongoing')) r.alerts.push({ level: 'warn', text: A.L('Baseline programme not yet approved (due ', 'Programme de référence non encore approuvé (attendu le ') + A.fmtDate(r.progDue) + ')' });
+  return r;
+};
+/* a "Contract risk" row of section M, optionally linked to a project risk */
+A.newContractRisk = function () { return { id: A.uid(), risk: '', category: 'schedule', prob: 3, impact: 3, owner: '', mitigation: '', status: 'open', link: 0 }; };
