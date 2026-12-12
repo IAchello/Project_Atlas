@@ -63,6 +63,7 @@ var A = globalThis.A = globalThis.A || {};
         h('div.welcome-actions',
           A.btn('child', L('Start with the WBS', 'Commencer par le WBS'), function () { A.go('wbs'); }, { primary: true }),
           A.btn('plus', L('Start with the task list', 'Commencer par la liste des tâches'), function () { A.go('gantt'); }),
+          A.btn('book', L('Load the example: Kalanga Safe Drinking Water', 'Charger l’exemple : Kalanga, eau potable'), function () { A.loadKalanga(); }),
           A.btn('book', L('Load the example: Azuriya Health Project', "Charger l'exemple : Projet Santé Azuriya"), function () { A.loadExample(); }),
           A.btn('open', L('Open a file…', 'Ouvrir un fichier…'), function () { A.fileOpen(); })),
         h('ol.steps',
@@ -324,7 +325,7 @@ var A = globalThis.A = globalThis.A || {};
   };
   A.views['proj-time'] = function (root) {
     var o = projCommon(), P = o.P, F = o.F, I = o.I, C = o.C;
-    var dn = A.lang === 'fr' ? ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    var dn = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return new Date(Date.UTC(2023, 0, 1 + i)).toLocaleDateString(A.locale(), { weekday: 'short', timeZone: 'UTC' }); });
     var warn = P.calendar.daysPerWeek !== P.calendar.workDays.length;
     if (warn) root.appendChild(h('div.banner.warn', A.icon('warn'), L('“Days per week” differs from the number of working days ticked: durations typed in weeks will not match calendar weeks.', '« Jours par semaine » diffère du nombre de jours ouvrés cochés : les durées saisies en semaines ne correspondront pas aux semaines du calendrier.')));
     root.appendChild(h('div.card', h('div.card-head', h('h2', L('Dates', 'Dates'))),

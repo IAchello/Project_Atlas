@@ -5,16 +5,87 @@ var A = globalThis.A = globalThis.A || {};
 A.tree = {};
 A.tree.W = 190; A.tree.H = 86;          // size of a note on the board
 A.tree.get = function (p) { p = p || A.P; if (!p.tree || !Array.isArray(p.tree.nodes)) p.tree = { nodes: [], notes: '' }; return p.tree; };
+/* A note hangs under one main note (`parent`: this gives the tree, its layout and the results chain) and can be
+   linked to any number of other notes (`links`): one factor can feed two consequences, or another factor. */
+A.tree.linksOf = function (n) { return Array.isArray(n.links) ? n.links : (n.links = []); };
+/* every line of the board: { a: note, b: note, main: true for the parent link } */
+A.tree.allLinks = function (p) {
+  var t = A.tree.get(p), by = {}, out = []; t.nodes.forEach(function (n) { by[n.id] = n; });
+  t.nodes.forEach(function (n) {
+    if (n.parent && by[n.parent]) out.push({ a: n, b: by[n.parent], main: true });
+    A.tree.linksOf(n).forEach(function (id) { if (by[id]) out.push({ a: n, b: by[id], main: false }); });
+  });
+  return out;
+};
+A.tree.linked = function (a, b) {
+  var x = A.tree.nodeById(a), y = A.tree.nodeById(b); if (!x || !y) return false;
+  return x.parent === b || y.parent === a || A.tree.linksOf(x).indexOf(b) >= 0 || A.tree.linksOf(y).indexOf(a) >= 0;
+};
+/* link two notes. The first note hangs under the second one when it is still loose; when it already has a parent,
+   the second note hangs under the first if it is loose; otherwise an extra link is added. Nothing is ever removed. */
+A.tree.link = function (a, b) {
+  var x = A.tree.nodeById(a), y = A.tree.nodeById(b);
+  if (!x || !y || a === b || A.tree.linked(a, b)) return false;
+  function hang(n, p) { // n under p
+    if (n.kind === 'core' || n.parent || A.tree.isDescendant(p.id, n.id)) return false;
+    n.parent = p.id;
+    if (p.kind === 'note') return true;
+    var kind = p.kind === 'core' ? (n.kind === 'effect' || (n.kind === 'note' && n.y < p.y) ? 'effect' : 'cause') : p.kind;
+    if (n.kind !== kind) A.tree.setKind(n, kind);
+    return true;
+  }
+  if (hang(x, y) || hang(y, x)) return true;
+  A.tree.linksOf(x).push(b);
+  return true;
+};
+A.tree.unlink = function (a, b) {
+  var x = A.tree.nodeById(a), y = A.tree.nodeById(b); if (!x || !y) return false;
+  function cut(n, id) {
+    var l = A.tree.linksOf(n), i = l.indexOf(id);
+    if (i >= 0) { l.splice(i, 1); return true; }
+    if (n.parent === id) { n.parent = 0; var next = l.find(function (k) { var o = A.tree.nodeById(k); return o && !A.tree.isDescendant(k, n.id); }); if (next) { n.parent = next; l.splice(l.indexOf(next), 1); } return true; }
+    return false;
+  }
+  return cut(x, b) || cut(y, a);
+};
+/* add a note beside another one: dir = 'up' | 'down' | 'left' | 'right'. Up and down continue the chain
+   (towards the effects or the causes), left and right add a factor at the same level. */
+A.tree.addBeside = function (id, dir, text) {
+  var t = A.tree.get(), s = A.tree.nodeById(id); if (!s) return null;
+  var W = A.tree.W, H = A.tree.H, GX = 24, GY = 70, n;
+  var away = s.kind === 'effect' ? 'up' : 'down';           // the direction that moves away from the core problem
+  if (s.kind === 'note') { n = A.tree.newNode('note', text, s.id); }
+  else if (s.kind === 'core') { n = A.tree.newNode(dir === 'up' ? 'effect' : 'cause', text, s.id); }
+  else if (dir === away) { n = A.tree.newNode(s.kind, text, s.id); }
+  else if (dir === 'left' || dir === 'right') { n = A.tree.newNode(s.kind, text, s.parent); }
+  else { n = A.tree.newNode(s.kind, text, 0); }             // towards the core: the selected note feeds the new one
+  n.x = s.x + (dir === 'left' ? -(W + GX) : dir === 'right' ? W + GX : 0);
+  n.y = s.y + (dir === 'up' ? -(H + GY) : dir === 'down' ? H + GY : 0);
+  var guard = 0, hit = function () { return t.nodes.some(function (o) { return Math.abs(o.x - n.x) < W + 4 && Math.abs(o.y - n.y) < H + 4; }); };
+  while (hit() && guard++ < 60) n.x += dir === 'left' ? -(W + GX) : W + GX;
+  t.nodes.push(n);
+  if (s.kind !== 'note' && s.kind !== 'core' && dir !== away && dir !== 'left' && dir !== 'right') { if (s.parent) A.tree.linksOf(s).push(n.id); else s.parent = n.id; }
+  A.tree.fit();
+  return n;
+};
+/* keep every note on the board (no negative positions) */
+A.tree.fit = function () {
+  var t = A.tree.get(), minX = Infinity, minY = Infinity; t.nodes.forEach(function (n) { minX = Math.min(minX, n.x); minY = Math.min(minY, n.y); });
+  var dx = minX < 20 ? 20 - minX : 0, dy = minY < 20 ? 20 - minY : 0;
+  if (dx || dy) t.nodes.forEach(function (n) { n.x += dx; n.y += dy; });
+  return [dx, dy];
+};
 A.tree.kinds = function () {
   return [{ id: 'core', name: A.L('Core problem', 'Problème central') }, { id: 'cause', name: A.L('Cause', 'Cause') }, { id: 'effect', name: A.L('Effect', 'Effet') }, { id: 'note', name: A.L('Free note', 'Note libre') }];
 };
 A.tree.kindName = function (k) { var o = A.tree.kinds().find(function (x) { return x.id === k; }); return o ? o.name : k; };
 A.tree.newNode = function (kind, text, parent) {
-  return { id: A.uid(), kind: kind || 'cause', text: text || '', goal: '', parent: parent || 0, x: 0, y: 0, color: '', by: '' };
+  return { id: A.uid(), kind: kind || 'cause', text: text || '', goal: '', parent: parent || 0, links: [], x: 0, y: 0, color: '', by: '' };
 };
 A.tree.nodeById = function (id) { return A.tree.get().nodes.find(function (n) { return n.id === id; }) || null; };
 A.tree.core = function (p) { return A.tree.get(p).nodes.find(function (n) { return n.kind === 'core'; }) || null; };
 A.tree.children = function (id, p) { return A.tree.get(p).nodes.filter(function (n) { return n.parent === id && n.kind !== 'note'; }); };
+A.tree.setColor = function (ids, color) { ids.forEach(function (id) { var n = A.tree.nodeById(id); if (n) n.color = color || ''; }); };
 A.tree.depth = function (n) { var d = 0, guard = 0; while (n && n.parent && guard++ < 100) { n = A.tree.nodeById(n.parent); d++; } return d; };
 /* the note's statement on the objectives side: the positive wording typed by the participants, else a hint */
 A.tree.goalOf = function (n) { return (n.goal || '').trim(); };
@@ -44,14 +115,18 @@ A.tree.add = function (kind, parentId, text) {
 /* remove a note; its children are attached to its parent */
 A.tree.remove = function (id) {
   var t = A.tree.get(), n = A.tree.nodeById(id); if (!n) return;
-  t.nodes.forEach(function (c) { if (c.parent === id) c.parent = n.parent; });
+  t.nodes.forEach(function (c) {
+    if (c.parent === id) c.parent = n.parent;
+    if (Array.isArray(c.links)) c.links = c.links.filter(function (k) { return k !== id && k !== c.parent; });
+  });
   t.nodes = t.nodes.filter(function (c) { return c.id !== id; });
 };
-/* attach a note under another one (as a cause or an effect, depending on the side of the target) */
+/* attach a note under another one (kept for older callers): moves the main link */
 A.tree.attach = function (id, parentId) {
   var n = A.tree.nodeById(id), p = parentId ? A.tree.nodeById(parentId) : null;
   if (!n || n.kind === 'core' || (p && (A.tree.isDescendant(parentId, id) || p.kind === 'note'))) return false;
   n.parent = p ? p.id : 0;
+  if (p) n.links = A.tree.linksOf(n).filter(function (k) { return k !== p.id; });
   if (p && p.kind !== 'core' && n.kind !== 'note') A.tree.setKind(n, p.kind);
   return true;
 };

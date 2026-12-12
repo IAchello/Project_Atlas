@@ -18,7 +18,7 @@ var A = globalThis.A = globalThis.A || {};
 
   /* ---------- time scale ---------- */
   function ticks(kind, d0, d1) {
-    var out = [], x = A.ymd(d0), d, loc = A.lang === 'fr' ? 'fr-FR' : 'en-GB';
+    var out = [], x = A.ymd(d0), d, loc = A.locale();
     function mname(day, style) { return new Date(day * 864e5).toLocaleDateString(loc, { month: style, timeZone: 'UTC' }); }
     if (kind === 'day') { for (d = d0; d < d1; d++) out.push({ a: d, b: d + 1, label: String(A.ymd(d).d) }); return out; }
     if (kind === 'week') {
@@ -31,8 +31,8 @@ var A = globalThis.A = globalThis.A || {};
     while (d < d1) {
       var e = A.addMonths(d, step), q = A.ymd(d), label;
       if (kind === 'month') label = mname(d, 'short');
-      else if (kind === 'quarter') label = (A.lang === 'fr' ? 'T' : 'Q') + (q.m / 3 + 1);
-      else if (kind === 'half') label = (A.lang === 'fr' ? 'S' : 'H') + (q.m / 6 + 1);
+      else if (kind === 'quarter') label = (A.lang === 'en' ? 'Q' : 'T') + (q.m / 3 + 1);
+      else if (kind === 'half') label = (A.lang === 'en' ? 'H' : 'S') + (q.m / 6 + 1);
       else label = String(q.y);
       out.push({ a: d, b: e, label: label, full: kind === 'month' ? mname(d, 'long') + ' ' + q.y : null }); d = e;
     }

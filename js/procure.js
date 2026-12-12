@@ -33,75 +33,108 @@ A.cstatuses = function () {
   ];
 };
 /* procurement methods. steps: [english, french, weight, only when prior review] */
+/* Procurement and selection methods, after the World Bank Procurement Regulations for IPF Borrowers (7th edition, September 2025).
+   Each step: [English, French, indicative duration in calendar weeks, true when the step is a donor review (dropped under post review)]. */
 var NO = true;
-var BID = [
-  ['Prepare bidding documents', "Préparation du dossier d'appel d'offres", 20],
-  ['No-objection on bidding documents', "Non-objection sur le dossier d'appel d'offres", 8, NO],
-  ['Advertisement and bid preparation', 'Publication et préparation des offres', 32],
-  ['Bid opening and evaluation', 'Ouverture et évaluation des offres', 18],
-  ['No-objection on evaluation report', "Non-objection sur le rapport d'évaluation", 8, NO],
-  ['Award notification and standstill', "Notification d'attribution et délai d'attente", 9],
-  ['Contract preparation and signature', 'Préparation et signature du contrat', 5]
-];
-var RFQ = [
-  ['Prepare request for quotations', 'Préparation de la demande de cotations', 25],
-  ['Quotation period', 'Délai de remise des cotations', 35],
-  ['Evaluation of quotations', 'Évaluation des cotations', 20],
-  ['No-objection', 'Non-objection', 10, NO],
-  ['Purchase order / contract signature', 'Bon de commande / signature du contrat', 10]
-];
-var DIRECT = [
-  ['Justification and technical specifications', 'Justification et spécifications techniques', 25],
-  ['No-objection on direct selection', "Non-objection sur l'entente directe", 15, NO],
-  ['Invitation and proposal', 'Invitation et proposition', 25],
-  ['Negotiation', 'Négociation', 20],
-  ['Contract signature', 'Signature du contrat', 15]
-];
-var CONSULT = [
-  ['Terms of reference and expressions of interest', "Termes de référence et manifestations d'intérêt", 18],
-  ['Shortlist and request for proposals', 'Liste restreinte et demande de propositions', 10],
-  ['No-objection on shortlist and RFP', 'Non-objection sur la liste restreinte et la DP', 7, NO],
-  ['Preparation of proposals', 'Préparation des propositions', 25],
-  ['Technical evaluation', 'Évaluation technique', 12],
-  ['No-objection on technical evaluation', "Non-objection sur l'évaluation technique", 6, NO],
-  ['Financial evaluation and combined ranking', 'Évaluation financière et classement combiné', 7],
-  ['Negotiations', 'Négociations', 8],
-  ['No-objection on draft contract', 'Non-objection sur le projet de contrat', 5, NO],
-  ['Contract signature', 'Signature du contrat', 2]
-];
-var INDIV = [
-  ['Terms of reference and advertisement', 'Termes de référence et publication', 30],
-  ['Comparison of CVs', 'Comparaison des CV', 30],
-  ['No-objection', 'Non-objection', 10, NO],
-  ['Negotiation and contract signature', 'Négociation et signature du contrat', 30]
-];
+function bid(doc, bidw, evalw, sign, what) {
+  var d = what === 'rfp' ? ['Prepare the request for proposals', 'Préparation de la demande de propositions'] : ['Prepare the bidding documents', "Préparation du dossier d'appel d'offres"];
+  var b = what === 'rfp' ? ['Advertisement and preparation of proposals', 'Publication et préparation des propositions'] : ['Advertisement and preparation of bids', 'Publication et préparation des offres'];
+  var e = what === 'rfp' ? ['Evaluation of proposals (rated criteria)', 'Évaluation des propositions (critères notés)'] : ['Bid opening and evaluation', 'Ouverture et évaluation des offres'];
+  return [[d[0], d[1], doc[0]], ['Donor review of the documents', 'Revue des documents par le bailleur', doc[1], NO], [b[0], b[1], bidw], [e[0], e[1], evalw[0]],
+    ['Donor review of the evaluation report', "Revue du rapport d'évaluation par le bailleur", evalw[1], NO], ['Notification of intention to award and standstill', "Notification de l'intention d'attribution et délai d'attente", 2], ['Contract award and signature', 'Attribution et signature du contrat', sign]];
+}
+var PQ_I = [['Prepare the prequalification documents', 'Préparation du dossier de préqualification', 3], ['Donor review of the prequalification documents', 'Revue du dossier de préqualification par le bailleur', 2, NO], ['Advertisement and preparation of applications', 'Publication et préparation des candidatures', 6],
+  ['Evaluation of applications', 'Évaluation des candidatures', 3], ['Donor review of the prequalification report', 'Revue du rapport de préqualification par le bailleur', 2, NO], ['Notification of prequalified applicants', 'Notification des candidats préqualifiés', 1]];
+var RFB_AFTER_PQ = [['Finalise the bidding documents', "Finalisation du dossier d'appel d'offres", 1], ['Donor review of the documents', 'Revue des documents par le bailleur', 1, NO], ['Preparation of bids by prequalified firms', 'Préparation des offres par les entreprises préqualifiées', 6], ['Bid opening and evaluation', 'Ouverture et évaluation des offres', 3],
+  ['Donor review of the evaluation report', "Revue du rapport d'évaluation par le bailleur", 2, NO], ['Notification of intention to award and standstill', "Notification de l'intention d'attribution et délai d'attente", 2], ['Contract award and signature', 'Attribution et signature du contrat', 3]];
+var RFP_2S = [['Prepare the initial selection documents', 'Préparation du dossier de sélection initiale', 3], ['Donor review of the initial selection documents', 'Revue du dossier de sélection initiale par le bailleur', 2, NO], ['Advertisement and preparation of applications', 'Publication et préparation des candidatures', 6],
+  ['Evaluation of applications', 'Évaluation des candidatures', 4], ['Donor review of the initial selection report', 'Revue du rapport de sélection initiale par le bailleur', 2, NO], ['Notification of initially selected applicants', 'Notification des candidats retenus', 1],
+  ['Finalise the request for proposals', 'Finalisation de la demande de propositions', 2], ['Donor review of the request for proposals', 'Revue de la demande de propositions par le bailleur', 2, NO], ['First-stage technical proposals', 'Propositions techniques de première étape', 8],
+  ['First-stage evaluation and clarifications', 'Évaluation de première étape et clarifications', 5], ['Second-stage proposals', 'Propositions de deuxième étape', 6], ['Evaluation of second-stage proposals', 'Évaluation des propositions de deuxième étape', 4],
+  ['Donor review of the evaluation report', "Revue du rapport d'évaluation par le bailleur", 3, NO], ['Notification of intention to award and standstill', "Notification de l'intention d'attribution et délai d'attente", 2], ['Contract award and signature', 'Attribution et signature du contrat', 3]];
+var RFQ = [['Prepare the request for quotations', 'Préparation de la demande de cotations', 1], ['Quotation period', 'Délai de remise des cotations', 2], ['Evaluation of quotations', 'Évaluation des cotations', 1], ['Purchase order or contract signature', 'Bon de commande ou signature du contrat', 1]];
+var DIRECT = [['Justification and specifications', 'Justification et spécifications', 2], ['Donor review of the justification', 'Revue de la justification par le bailleur', 2, NO], ['Proposal and negotiation', 'Proposition et négociation', 2], ['Contract signature', 'Signature du contrat', 2]];
+function shortlist(tor, reoi, evalw, rev) {
+  return [['Terms of reference and request for expressions of interest', "Termes de référence et appel à manifestations d'intérêt", tor], ['Expression of interest period', "Délai de manifestation d'intérêt", reoi], ['Evaluation of expressions of interest and shortlist', "Évaluation des manifestations d'intérêt et liste restreinte", evalw],
+    ['Donor review of the shortlist and the request for proposals', 'Revue de la liste restreinte et de la demande de propositions par le bailleur', rev, NO]];
+}
+function consult(sl, prop, tech, rev, fin, stand, neg) {
+  var out = sl.concat([['Preparation of proposals', 'Préparation des propositions', prop], ['Technical evaluation', 'Évaluation technique', tech], ['Donor review of the technical evaluation', "Revue de l'évaluation technique par le bailleur", rev, NO]]);
+  if (fin) out.push(['Financial opening and final evaluation', 'Ouverture financière et évaluation finale', fin]);
+  return out.concat([['Notification of intention to award and standstill', "Notification de l'intention d'attribution et délai d'attente", stand], ['Negotiations', 'Négociations', neg], ['Donor review of the draft contract', 'Revue du projet de contrat par le bailleur', 1, NO], ['Contract signature', 'Signature du contrat', 1]]);
+}
+var SL_I = shortlist(3, 2, 2, 2), SL_N = shortlist(2, 2, 1, 1);
+var CQS = [['Terms of reference and request for expressions of interest', "Termes de référence et appel à manifestations d'intérêt", 2], ['Expression of interest period', "Délai de manifestation d'intérêt", 2], ['Comparison of qualifications', 'Comparaison des qualifications', 1], ['Donor review of the selection', 'Revue de la sélection par le bailleur', 1, NO],
+  ['Proposal of the selected firm', 'Proposition du cabinet retenu', 2], ['Evaluation and negotiation', 'Évaluation et négociation', 2], ['Contract signature', 'Signature du contrat', 1]];
+var CDS = [['Justification and terms of reference', 'Justification et termes de référence', 1], ['Donor review of the justification', 'Revue de la justification par le bailleur', 2, NO], ['Proposal of the firm', 'Proposition du cabinet', 2], ['Negotiation', 'Négociation', 1], ['Contract signature', 'Signature du contrat', 1]];
+var IND_O = [['Terms of reference and advertisement', 'Termes de référence et publication', 1], ['Application period', 'Délai de candidature', 2], ['Comparison of qualifications', 'Comparaison des qualifications', 1], ['Donor review of the selection', 'Revue de la sélection par le bailleur', 1, NO], ['Negotiation and contract signature', 'Négociation et signature du contrat', 1]];
+var IND_L = [['Terms of reference and invitation of at least three candidates', "Termes de référence et invitation d'au moins trois candidats", 1], ['Application period', 'Délai de candidature', 1], ['Comparison of qualifications', 'Comparaison des qualifications', 1], ['Donor review of the selection', 'Revue de la sélection par le bailleur', 1, NO], ['Negotiation and contract signature', 'Négociation et signature du contrat', 1]];
+var IND_D = [['Terms of reference and justification', 'Termes de référence et justification', 1], ['Donor review of the justification', 'Revue de la justification par le bailleur', 1, NO], ['Negotiation and contract signature', 'Négociation et signature du contrat', 1]];
+var GW = ['works', 'goods', 'nonconsult'];
 A.METHODS = [
-  { id: 'ICB', en: 'International competitive bidding (ICB)', fr: "Appel d'offres international (AOI)", for: ['works', 'goods', 'nonconsult'], lead: 100, steps: BID },
-  { id: 'NCB', en: 'National competitive bidding (NCB)', fr: "Appel d'offres national (AON)", for: ['works', 'goods', 'nonconsult'], lead: 80, steps: BID },
-  { id: 'RFQ', en: 'Request for quotations / shopping', fr: 'Demande de cotations / consultation de fournisseurs', for: ['works', 'goods', 'nonconsult'], lead: 40, steps: RFQ },
-  { id: 'DC', en: 'Direct contracting (DC)', fr: 'Entente directe (ED)', for: ['works', 'goods', 'nonconsult'], lead: 40, steps: DIRECT },
-  { id: 'QCBS', en: 'Quality- and cost-based selection (QCBS)', fr: 'Sélection fondée sur la qualité et le coût (SFQC)', for: ['firm'], lead: 100, steps: CONSULT },
-  { id: 'QBS', en: 'Quality-based selection (QBS)', fr: 'Sélection fondée sur la qualité (SFQ)', for: ['firm'], lead: 100, steps: CONSULT },
-  { id: 'FBS', en: 'Fixed-budget selection (FBS)', fr: 'Sélection dans le cadre d’un budget déterminé (SBD)', for: ['firm'], lead: 90, steps: CONSULT },
-  { id: 'LCS', en: 'Least-cost selection (LCS)', fr: 'Sélection au moindre coût (SMC)', for: ['firm'], lead: 80, steps: CONSULT },
-  { id: 'CQS', en: "Consultants' qualifications selection (CQS)", fr: 'Sélection fondée sur les qualifications des consultants (QC)', for: ['firm'], lead: 60, steps: CONSULT },
-  { id: 'SSS', en: 'Single-source selection (SSS)', fr: 'Sélection par entente directe (SED)', for: ['firm', 'indiv'], lead: 40, steps: DIRECT },
-  { id: 'IC', en: 'Individual consultant selection (IC)', fr: 'Sélection de consultants individuels (CI)', for: ['indiv'], lead: 40, steps: INDIV }
+  { id: 'RFB', short: ['RFB-I', 'AOI'], en: 'Request for bids, international open competition', fr: "Appel d'offres international ouvert", for: GW, steps: bid([5, 2], 7, [4, 2], 3), alt: { goods: bid([3, 2], 6, [3, 2], 2), nonconsult: bid([3, 2], 6, [3, 2], 2) },
+    use: ['Large or complex contracts likely to interest foreign firms. Default above the international threshold.', "Marchés importants ou complexes susceptibles d'intéresser des entreprises étrangères. Méthode par défaut au-dessus du seuil international."] },
+  { id: 'RFBN', short: ['RFB-N', 'AON'], en: 'Request for bids, national open competition', fr: "Appel d'offres national ouvert", for: GW, steps: bid([3, 2], 5, [3, 2], 3),
+    use: ['Contracts unlikely to interest foreign firms, advertised in the national press and portal.', "Marchés peu susceptibles d'intéresser des entreprises étrangères, publiés au niveau national."] },
+  { id: 'RFBPQ', short: ['RFB+PQ', 'AOI+PQ'], en: 'Request for bids with prequalification', fr: "Appel d'offres avec préqualification", for: GW, steps: PQ_I.concat(RFB_AFTER_PQ),
+    use: ['Large or complex works: only firms with proven capacity are invited to bid.', 'Travaux importants ou complexes : seules les entreprises à la capacité démontrée sont invitées à soumissionner.'] },
+  { id: 'RFP', short: ['RFP', 'DP'], en: 'Request for proposals, single stage with rated criteria', fr: 'Demande de propositions, une étape avec critères notés', for: GW, steps: bid([7, 3], 9, [5, 3], 4, 'rfp'),
+    use: ['When the solution is left to the proposers and quality is scored together with the price.', 'Lorsque la solution est laissée aux proposants et que la qualité est notée avec le prix.'] },
+  { id: 'RFP2', short: ['RFP-2S', 'DP-2E'], en: 'Request for proposals, two stages after initial selection', fr: 'Demande de propositions, deux étapes après sélection initiale', for: GW, steps: RFP_2S,
+    use: ['Complex plants, information systems or design-build contracts whose requirements are refined with the proposers.', 'Installations complexes, systèmes d’information ou conception-réalisation dont les exigences sont affinées avec les proposants.'] },
+  { id: 'LIM', short: ['LC', 'CR'], en: 'Limited competition, by invitation', fr: 'Concurrence restreinte, sur invitation', for: GW, steps: bid([3, 2], 4, [2, 2], 2),
+    use: ['Only a limited number of firms can deliver, or other exceptional reasons justify no advertisement.', "Seul un nombre limité d'entreprises peut livrer, ou d'autres raisons exceptionnelles justifient l'absence de publicité."] },
+  { id: 'RFQ', short: ['RFQ', 'DC'], en: 'Request for quotations', fr: 'Demande de cotations', for: GW, steps: RFQ,
+    use: ['Small value, off-the-shelf goods, standard commodities or simple works: compare at least three quotations.', 'Faible montant, fournitures disponibles sur étagère ou travaux simples : comparer au moins trois cotations.'] },
+  { id: 'DIR', short: ['DS', 'SD'], en: 'Direct selection', fr: 'Sélection directe', for: GW, steps: DIRECT,
+    use: ['One firm only: extension of an existing contract, sole source, emergency. Must be justified.', "Une seule entreprise : extension d'un marché existant, source unique, urgence. À justifier."] },
+  { id: 'QCBS', short: ['QCBS', 'SFQC'], en: 'Quality- and cost-based selection', fr: 'Sélection fondée sur la qualité et le coût', for: ['firm'], steps: consult(SL_I, 5, 3, 2, 1, 2, 2),
+    use: ['Default method for consulting firms: shortlist of 5 to 8 firms, quality and cost both scored.', 'Méthode par défaut pour les cabinets : liste restreinte de 5 à 8 cabinets, qualité et coût notés.'] },
+  { id: 'QCBSN', short: ['QCBS-N', 'SFQC-N'], en: 'Quality- and cost-based selection, national shortlist', fr: 'Sélection fondée sur la qualité et le coût, liste restreinte nationale', for: ['firm'], steps: consult(SL_N, 4, 2, 1, 1, 2, 1),
+    use: ['Same method with national advertisement and a shortlist of national firms.', 'Même méthode avec publicité nationale et liste restreinte de cabinets nationaux.'] },
+  { id: 'QBS', short: ['QBS', 'SFQ'], en: 'Quality-based selection', fr: 'Sélection fondée sur la qualité', for: ['firm'], steps: consult(SL_I, 5, 3, 2, 0, 2, 2),
+    use: ['Complex or highly specialised assignments where quality is paramount: only the best technical proposal is negotiated.', 'Missions complexes ou très spécialisées où la qualité prime : seule la meilleure proposition technique est négociée.'] },
+  { id: 'FBS', short: ['FBS', 'SBD'], en: 'Fixed-budget selection', fr: 'Sélection dans le cadre d’un budget déterminé', for: ['firm'], steps: consult(SL_I, 5, 2, 2, 1, 2, 2),
+    use: ['Simple, precisely defined assignment with a fixed budget: best technical proposal within the budget.', 'Mission simple et bien définie avec un budget fixe : meilleure proposition technique dans le budget.'] },
+  { id: 'LCS', short: ['LCS', 'SMC'], en: 'Least-cost selection', fr: 'Sélection au moindre coût', for: ['firm'], steps: consult(SL_I, 5, 2, 2, 1, 2, 2),
+    use: ['Standard or routine assignments (audits, simple designs): lowest price among proposals above the minimum quality score.', 'Missions standard ou courantes (audits, études simples) : prix le plus bas parmi les propositions au-dessus de la note minimale.'] },
+  { id: 'CQS', short: ['CQS', 'SQC'], en: "Consultant's qualification-based selection", fr: 'Sélection fondée sur les qualifications du consultant', for: ['firm'], steps: CQS,
+    use: ['Small assignments: no shortlist, the best qualified firm is invited to submit a proposal.', 'Petites missions : pas de liste restreinte, le cabinet le mieux qualifié est invité à remettre une proposition.'] },
+  { id: 'CDS', short: ['CDS', 'SD'], en: 'Direct selection of a consulting firm', fr: "Sélection directe d'un cabinet", for: ['firm'], steps: CDS,
+    use: ['Continuation of previous work, sole qualified firm or emergency. Must be justified.', 'Suite de travaux antérieurs, seul cabinet qualifié ou urgence. À justifier.'] },
+  { id: 'ICS', short: ['IC-O', 'CI-O'], en: 'Individual consultant, open competitive selection', fr: 'Consultant individuel, sélection concurrentielle ouverte', for: ['indiv'], steps: IND_O,
+    use: ['Default for individual consultants: advertisement, comparison of qualifications.', 'Méthode par défaut pour les consultants individuels : publicité, comparaison des qualifications.'] },
+  { id: 'ILS', short: ['IC-L', 'CI-R'], en: 'Individual consultant, limited competitive selection', fr: 'Consultant individuel, sélection concurrentielle restreinte', for: ['indiv'], steps: IND_L,
+    use: ['When qualified individuals are already known: invite at least three.', 'Lorsque des personnes qualifiées sont déjà connues : en inviter au moins trois.'] },
+  { id: 'IDS', short: ['IC-D', 'CI-D'], en: 'Individual consultant, direct selection', fr: 'Consultant individuel, sélection directe', for: ['indiv'], steps: IND_D,
+    use: ['Continuation of a previous assignment, very short assignment or emergency. Must be justified.', 'Suite d’une mission antérieure, mission très courte ou urgence. À justifier.'] }
 ];
+/* methods of the versions before 2.4 */
+A.METHOD_OLD = { ICB: 'RFB', NCB: 'RFBN', DC: 'DIR', SSS: 'CDS', IC: 'ICS' };
+A.migrateMethod = function (c) { var n = A.METHOD_OLD[c.method]; if (n) c.method = c.method === 'SSS' && c.pcat === 'indiv' ? 'IDS' : n; };
 A.methodById = function (id) { return A.METHODS.find(function (m) { return m.id === id; }) || null; };
 A.methodName = function (id) { var m = A.methodById(id); return m ? A.L(m.en, m.fr) : (id || ''); };
-A.methodShort = function (id) {
-  if (A.lang !== 'fr') return id || '';
-  return { ICB: 'AOI', NCB: 'AON', RFQ: 'DC', DC: 'ED', QCBS: 'SFQC', QBS: 'SFQ', FBS: 'SBD', LCS: 'SMC', CQS: 'QC', SSS: 'SED', IC: 'CI' }[id] || id || '';
+A.methodShort = function (id) { var m = A.methodById(id); return m ? (A.lang === 'fr' ? m.short[1] : m.short[0]) : (id || ''); };
+A.methodSteps = function (m, pcat, review) { var st = (m.alt && m.alt[pcat]) || m.steps; return review === 'post' ? st.filter(function (s) { return !s[3]; }) : st; };
+/* indicative lead time in working days (calendar weeks x working days per week) */
+A.methodWeeks = function (m, pcat, review) { return A.methodSteps(m, pcat, review).reduce(function (a, s) { return a + s[2]; }, 0); };
+A.methodLead = function (c) { var m = A.methodById(A.effMethod(c)); return m ? A.methodWeeks(m, c.pcat, A.effReview(c)) * ((A.P && A.P.calendar.daysPerWeek) || 5) : 0; };
+A.methodsTable = function () {
+  var L = A.L, rows = [[L('Code', 'Code'), L('Method', 'Méthode'), L('For', 'Pour'), L('When to use it', 'Quand l’utiliser'), L('Weeks, prior review', 'Semaines, revue a priori'), L('Weeks, post review', 'Semaines, revue a posteriori')]];
+  A.METHODS.forEach(function (m) {
+    var cats = m.for.map(function (k) { var o = A.pcats().find(function (x) { return x.id === k; }); return o ? o.name : k; }).join(', ');
+    rows.push([A.methodShort(m.id), A.L(m.en, m.fr), cats, A.L(m.use[0], m.use[1]), A.methodWeeks(m, m.for[0], 'prior'), A.methodWeeks(m, m.for[0], 'post')]);
+  });
+  return rows;
 };
 
 /* ---------- thresholds ---------- */
 A.suggestMethod = function (c) {
   var th = A.P.thresholds, v = +c.estimate || +c.amount || 0;
   if (c.pcat === 'firm') return 'QCBS';
-  if (c.pcat === 'indiv') return 'IC';
+  if (c.pcat === 'indiv') return 'ICS';
   var t = c.pcat === 'works' ? th.works : th.goods;
-  return v >= t.icb ? 'ICB' : v >= t.ncb ? 'NCB' : 'RFQ';
+  return v >= t.icb ? 'RFB' : v >= t.ncb ? 'RFBN' : 'RFQ';
 };
 A.suggestReview = function (c) {
   var th = A.P.thresholds, v = +c.estimate || +c.amount || 0;
@@ -138,8 +171,8 @@ A.generateProcurement = function (c) {
     else if (linked.length) { var li = A.taskIndex(linked[0].id); place = { index: li, level: p.tasks[li].level }; }
     else place = { index: p.tasks.length, level: 0 };
   }
-  var steps = m.steps.filter(function (s) { return prior || !s[3]; });
-  var total = +c.lead > 0 ? Math.round(c.lead) : m.lead;
+  var steps = A.methodSteps(m, c.pcat, prior ? 'prior' : 'post');
+  var total = +c.lead > 0 ? Math.round(c.lead) : A.methodLead(c);
   var wsum = steps.reduce(function (a, s) { return a + s[2]; }, 0);
   var durs = steps.map(function (s) { return Math.max(1, Math.round(total * s[2] / wsum)); });
   var diff = total - durs.reduce(function (a, b) { return a + b; }, 0), k = 0;

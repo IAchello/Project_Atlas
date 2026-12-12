@@ -7,7 +7,7 @@ var A = globalThis.A = globalThis.A || {};
     return [
       { id: 'dashboard', name: L('Dashboard', 'Tableau de bord'), fixed: true },
       { id: 'g-project', name: L('Project', 'Projet'), fixed: true, subs: [['project', L('General information', 'Informations générales')], ['proj-time', L('Time-related definitions', 'Définitions liées au temps')], ['proj-budget', L('Budget-related definitions', 'Définitions liées au budget')], ['proj-sharing', L('Sharing & data', 'Partage et données')]] },
-      { id: 'g-design', name: L('Design', 'Conception'), subs: [['problemtree', L('Problem tree', 'Arbre à problèmes')], ['objectives', L('Objectives tree', 'Arbre des objectifs')]] },
+      { id: 'g-design', name: L('Design', 'Conception'), subs: [['problemtree', L('Problem tree', 'Arbre à problèmes')], ['objectives', L('Objectives tree', 'Arbre des objectifs')], ['resultschain', L('Results chain', 'Chaîne de résultats')]] },
       { id: 'g-definition', name: L('Definition', 'Définition'), subs: [['definition', L('Definition & results', 'Définition et résultats')], ['stakeholders', L('Stakeholders', 'Parties prenantes')], ['risks', L('Risks & issues', 'Risques et problèmes')]] },
       { id: 'g-planning', name: L('Planning', 'Planification'), subs: [['wbs', 'WBS'], ['gantt', 'Gantt'], ['resources', L('Resources', 'Ressources')]] },
       { id: 'g-contracts', name: L('Contract Management', 'Gestion des contrats'), subs: [['procurement', L('Procurement', 'Passation')], ['contracts', L('Contracts', 'Contrats')]] },
@@ -52,7 +52,7 @@ var A = globalThis.A = globalThis.A || {};
   function guard(fn) {
     return function () {
       var args = arguments;
-      if (!A.P.tasks.length && !A.P.contracts.length) return fn.apply(null, args);
+      if (A.skipGuard || (!A.P.tasks.length && !A.P.contracts.length && !(A.P.tree && A.P.tree.nodes.length) && !(A.P.results || []).length)) return fn.apply(null, args);
       A.confirm(L('The current project will be replaced. It stays available through Undo until you close the page; save it first if you want to keep a file.', 'Le projet actuel sera remplacé. Il reste accessible par Annuler jusqu’à la fermeture de la page ; l’enregistrer d’abord pour conserver un fichier.'),
         L('Continue', 'Continuer'), function () { fn.apply(null, args); });
     };
@@ -64,8 +64,10 @@ var A = globalThis.A = globalThis.A || {};
     A.undoStack = stack.concat([before]);
     A.refresh();
   }
-  A.fileNew = guard(function () { replaceProject(A.newProject()); A.go('project'); });
-  A.loadExample = guard(function () { replaceProject(A.buildAzuriya()); A.go('dashboard'); A.toast(L('Example loaded: Azuriya Health Project.', 'Exemple chargé : Projet Santé Azuriya.'), 'ok'); });
+  A.guarded = guard; A.replaceProject = replaceProject;
+  A.fileNew = function () { A.newProjectWizard(); };
+  A.loadKalanga = guard(function () { replaceProject(A.buildKalanga()); A.ui.hidden = new Set(); A.ui.treeScroll = null; A.go('problemtree'); A.toast(L('Example loaded: Kalanga Safe Drinking Water in Rural Areas.', 'Exemple chargé : Kalanga, eau potable en milieu rural.'), 'ok'); });
+  A.loadExample = guard(function () { replaceProject(A.buildAzuriya()); A.ui.hidden = new Set(); A.go('contracts'); A.toast(L('Example loaded: Azuriya Health Project.', 'Exemple chargé : Projet Santé Azuriya.'), 'ok'); });
   A.loadABCDE = guard(function () { replaceProject(A.buildABCDE()); A.ui.evmTab = 'dash'; A.go('evm'); A.toast(L('Example loaded: Project ABCDE.', 'Exemple chargé : Projet ABCDE.'), 'ok'); });
   A.fileSave = function () { A.download(A.fileName('.atlas'), JSON.stringify(A.P, null, 1), 'application/json'); };
   function openText(text, name) {
@@ -117,13 +119,14 @@ var A = globalThis.A = globalThis.A || {};
       h('div.bt', h('strong', 'Project Atlas', h('small.ver', { title: L('Version ', 'Version ') + A.APP_VERSION }, 'v' + A.APP_VERSION)), h('span.proj', { title: L('Project settings', 'Paramètres du projet'), onclick: function () { A.go('project'); } }, A.P.name))));
     head.appendChild(h('div.headtools',
       menu(L('File', 'Fichier'), 'file', [
-        [L('New project', 'Nouveau projet'), A.fileNew], [L('Open…', 'Ouvrir…'), A.fileOpen, L('.atlas file, MS Project XML or EVM Tracker .json', 'fichier .atlas, XML MS Project ou .json EVM Tracker')], [L('Save to a file', 'Enregistrer dans un fichier'), A.fileSave, '.atlas'], null,
+        [L('Start window…', 'Fenêtre de démarrage…'), function () { A.welcome(); }], [L('New project…', 'Nouveau projet…'), A.fileNew, L('choose the stage to start from', 'choisir l’étape de départ')], [L('Open…', 'Ouvrir…'), A.fileOpen, L('.atlas file, MS Project XML or EVM Tracker .json', 'fichier .atlas, XML MS Project ou .json EVM Tracker')], [L('Save to a file', 'Enregistrer dans un fichier'), A.fileSave, '.atlas'], null,
         [L('Import MS Project XML…', 'Importer un XML MS Project…'), A.importXML, L('from MS Project or ProjectLibre', 'depuis MS Project ou ProjectLibre')],
         [L('Import tasks from Excel / CSV…', 'Importer des tâches Excel / CSV…'), A.importSheet, L('added to the current project', 'ajoutées au projet actuel')],
         [L('Download the Excel import template', 'Télécharger le modèle d’import Excel'), A.sheetTemplate], null,
         [L('Export MS Project XML', 'Exporter en XML MS Project'), A.exportXML], [L('Export to Excel', 'Exporter vers Excel'), A.exportXLSX, L('tasks, resources, contracts, budget, cash flow', 'tâches, ressources, contrats, budget, trésorerie')],
         [L('Print / PDF reports', 'Rapports à imprimer / PDF'), function () { A.go('reports'); }], null,
-        [L('Load the example: Azuriya Health Project', 'Charger l’exemple : Projet Santé Azuriya'), A.loadExample, L('planning, procurement, contracts', 'planification, passation, contrats')],
+        [L('Load the example: Kalanga Safe Drinking Water', 'Charger l’exemple : Kalanga, eau potable'), A.loadKalanga, L('project design and planning', 'conception et planification de projet')],
+        [L('Load the example: Azuriya Health Project', 'Charger l’exemple : Projet Santé Azuriya'), A.loadExample, L('contract management', 'gestion des contrats')],
         [L('Load the example: Project ABCDE', 'Charger l’exemple : Projet ABCDE'), A.loadABCDE, L('earned value monitoring', 'suivi par la valeur acquise')], null,
         [L('Open Project Atlas version 1', 'Ouvrir Project Atlas version 1'), function () { window.open('v1/', '_blank'); }, L('the previous version, kept unchanged', 'la version précédente, conservée telle quelle')]]),
       (function () { var m = menu(A.cloud.statusText(), 'link', A.cloud.menuItems()); m.classList.add('share'); if (A.P.shared && A.P.shared.dirty && A.cloud.canEdit()) m.classList.add('dirty'); return m; })(),
@@ -131,7 +134,7 @@ var A = globalThis.A = globalThis.A || {};
       A.btn('save', L('Save', 'Enregistrer'), A.fileSave, { title: L('Save the project to a file. Changes are also kept automatically in this browser.', 'Enregistrer le projet dans un fichier. Les modifications sont aussi conservées automatiquement dans ce navigateur.') }),
       A.btn('undo', L('Undo (Ctrl+Z)', 'Annuler (Ctrl+Z)'), A.undo, { iconOnly: true, disabled: !A.undoStack.length }),
       A.btn('redo', L('Redo (Ctrl+Y)', 'Rétablir (Ctrl+Y)'), A.redo, { iconOnly: true, disabled: !A.redoStack.length }),
-      h('div.seg.lang', h('button' + (A.lang === 'fr' ? '.on' : ''), { type: 'button', onclick: function () { setLang('fr'); } }, 'FR'), h('button' + (A.lang === 'en' ? '.on' : ''), { type: 'button', onclick: function () { setLang('en'); } }, 'EN'))));
+      A.langSelect()));
     head.querySelectorAll('.headtools > .btn').forEach(function (b) { if (!b.classList.contains('primary')) b.classList.add('onhead'); });
     var nav = document.getElementById('tabs'), subnav = document.getElementById('subtabs'), cur = A.groupOf(A.ui.tab); nav.textContent = ''; subnav.textContent = '';
     A.NAV().forEach(function (g) {
@@ -145,7 +148,8 @@ var A = globalThis.A = globalThis.A || {};
     document.documentElement.lang = A.lang;
     document.title = A.P.name + ' — Project Atlas';
   }
-  function setLang(l) { A.lang = l; prefs(true); A.refresh(); }
+  function setLang(l) { if (!A.LANGS.some(function (x) { return x[0] === l; })) l = 'en'; A.lang = l; prefs(true); A.refresh(); }
+  A.setLang = setLang;
 
   A.refresh = function () {
     if (!A.P) return;
@@ -173,7 +177,8 @@ var A = globalThis.A = globalThis.A || {};
 
   A.start = function () {
     var pf = prefs() || {};
-    A.lang = pf.lang || ((navigator.language || 'en').slice(0, 2) === 'fr' ? 'fr' : 'en');
+    var nl = (navigator.language || 'en').slice(0, 2).toLowerCase(), known = function (l) { return A.LANGS.some(function (x) { return x[0] === l; }); };
+    A.lang = known(pf.lang) ? pf.lang : known(nl) ? nl : 'en';
     var p = null;
     try { p = JSON.parse(localStorage.getItem(A.storageKey) || 'null'); if (!p) p = JSON.parse(localStorage.getItem(A.storageKeyV1) || 'null'); /* first start of version 2: continue with the version 1 project */ } catch (e) { p = null; }
     A.ui.hidden = new Set(pf.hidden || []); A.ui.lastSub = pf.lastSub || {}; A.ui.colW = pf.colW || {};
@@ -181,7 +186,9 @@ var A = globalThis.A = globalThis.A || {};
     else A.P = A.newProject();
     A.recalc();
     A.refresh();
+    var shared = /[#&]p=[0-9a-f-]{36}/i.test(location.hash || '');
     A.cloud.start();
+    if (!shared && !A.noWelcome) A.welcome(); // a shared link opens its project directly
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', A.start); else A.start();
 })();

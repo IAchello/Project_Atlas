@@ -4,7 +4,11 @@ var A = globalThis.A = globalThis.A || {};
 
 /* ---------- language ---------- */
 A.lang = 'en';
-A.L = function (en, fr) { return A.lang === 'fr' ? fr : en; };
+/* interface languages. English and French are written in the code; the others come from js/i18n.js, keyed by the English text. */
+A.LANGS = [['en', 'English'], ['fr', 'Français'], ['es', 'Español'], ['pt', 'Português'], ['sw', 'Kiswahili']];
+A.I18N = A.I18N || {};
+A.L = function (en, fr) { if (A.lang === 'fr') return fr; if (A.lang === 'en') return en; var d = A.I18N[A.lang]; return (d && d[en]) || en; };
+A.locale = function (num) { return { fr: 'fr-FR', es: 'es-ES', pt: 'pt-PT', sw: 'sw-KE' }[A.lang] || (num ? 'en-US' : 'en-GB'); };
 
 /* ---------- dates: everything is a day number (days since 1970-01-01, UTC) ---------- */
 A.toDay = function (iso) {
@@ -25,7 +29,7 @@ A.todayISO = function () {
 A.fmtDate = function (v) {
   var day = typeof v === 'number' ? v : A.toDay(v);
   if (day == null) return '';
-  return new Date(day * 864e5).toLocaleDateString(A.lang === 'fr' ? 'fr-FR' : 'en-GB',
+  return new Date(day * 864e5).toLocaleDateString(A.locale(),
     { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
 };
 A.ymd = function (day) { var d = new Date(day * 864e5); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate() }; };
@@ -46,7 +50,7 @@ A.num = function (v) {
 };
 A.fmtNum = function (n, dec) {
   if (n == null || !isFinite(n)) return '';
-  return n.toLocaleString(A.lang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: dec || 0, minimumFractionDigits: dec || 0 });
+  return n.toLocaleString(A.locale(true), { maximumFractionDigits: dec || 0, minimumFractionDigits: dec || 0 });
 };
 A.money = function (n) { return (n == null || !isFinite(n)) ? '' : A.fmtNum(Math.round(n)); };
 /* ids: sequential in a local project; time-based (with a random tail) in a shared project so that
@@ -171,6 +175,7 @@ A.normalize = function (p) {
   p.resources.forEach(function (r) { for (var k in rDef) if (r[k] == null && k !== 'id') r[k] = rDef[k]; seen(r); });
   p.contracts.forEach(function (c) {
     for (var k in cDef) if (c[k] == null && k !== 'id') c[k] = A.clone(cDef[k]); seen(c);
+    if (A.migrateMethod) A.migrateMethod(c);
     ['milestones', 'payments', 'guarantees', 'changes'].forEach(function (g) { c[g].forEach(seen); });
     if (A.newContractPlan) { var pDef = A.newContractPlan(); if (!c.plan || typeof c.plan !== 'object') c.plan = pDef; else for (var pk in pDef) if (c.plan[pk] == null) c.plan[pk] = A.clone(pDef[pk]);
       ['provSums', 'indices', 'kpis', 'personnel', 'claims', 'disputes', 'risks'].forEach(function (g) { if (!Array.isArray(c.plan[g])) c.plan[g] = []; c.plan[g].forEach(seen); }); }
@@ -179,7 +184,7 @@ A.normalize = function (p) {
   ['stakeholders', 'results', 'kpis', 'risks', 'issues'].forEach(function (k) { if (!Array.isArray(p[k])) p[k] = []; p[k].forEach(seen); });
   p.results.forEach(function (r) { if (!Array.isArray(r.indicators)) r.indicators = []; r.indicators.forEach(seen); });
   p.risks.forEach(function (r) { if (!Array.isArray(r.actions)) r.actions = []; r.actions.forEach(seen); });
-  if (!p.tree || !Array.isArray(p.tree.nodes)) p.tree = { nodes: [], notes: '' }; p.tree.nodes.forEach(seen);
+  if (!p.tree || !Array.isArray(p.tree.nodes)) p.tree = { nodes: [], notes: '' }; p.tree.nodes.forEach(seen); p.tree.nodes.forEach(function (n) { if (!Array.isArray(n.links)) n.links = []; });
   /* baselines: version 1 files have a single p.baseline */
   if (!Array.isArray(p.baselines)) p.baselines = [];
   if (p.baseline && !p.baselines.length) { p.baselines.push(Object.assign({ id: maxId + 1, name: A.L('Baseline', 'Référence') }, p.baseline)); p.baselineId = maxId + 1; }
@@ -202,7 +207,7 @@ A.undoStack = []; A.redoStack = [];
 A.onChange = null;    // set by the UI
 A.storageKey = 'project-atlas.v2.current';
 A.storageKeyV1 = 'project-atlas.current';
-A.APP_VERSION = '2.3';
+A.APP_VERSION = '2.4';
 
 A.setProject = function (p, keepUndo) {
   A.P = A.normalize(p);

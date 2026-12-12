@@ -17,7 +17,7 @@ var A = globalThis.A = globalThis.A || {};
     return out;
   }
   function dateTicks(d0, d1) {
-    var span = d1 - d0, out = [], loc = A.lang === 'fr' ? 'fr-FR' : 'en-GB';
+    var span = d1 - d0, out = [], loc = A.locale();
     function lab(d, o) { return new Date(d * 864e5).toLocaleDateString(loc, Object.assign({ timeZone: 'UTC' }, o)); }
     if (span <= 100) { for (var d = d0 + ((4 - d0) % 7 + 7) % 7; d <= d1; d += span > 50 ? 14 : 7) out.push([d, lab(d, { day: '2-digit', month: 'short' })]); }
     else { var step = span <= 400 ? 1 : span <= 900 ? 3 : 6, x = A.ymd(d0); for (var m = x.m + 1, k = 0; k < 400; m++, k++) { var dd = A.dayOf(x.y, m, 1); if (dd > d1) break; if (((m % 12) + 12) % 12 % step === 0) out.push([dd, lab(dd, { month: 'short', year: '2-digit' })]); } }
@@ -84,7 +84,7 @@ var A = globalThis.A = globalThis.A || {};
     var spi = pts('spi'), cpi = pts('cpi'), all = spi.concat(cpi).map(function (p) { return p[1]; });
     var lo = Math.min.apply(null, all.concat([0.8])), hi = Math.max.apply(null, all.concat([1.2])), yt = ticks(Math.floor(lo * 10) / 10, Math.ceil(hi * 10) / 10);
     var d0 = ms[0].day, d1 = ms[ms.length - 1].day, padd = Math.max(3, Math.round((d1 - d0) * 0.08));
-    var f = frame({ w: 640, h: 300, x: [d0 - padd, d1 + padd], y: [yt[0], yt[yt.length - 1]], xt: ms.map(function (m) { return [m.day, new Date(m.day * 864e5).toLocaleDateString(A.lang === 'fr' ? 'fr-FR' : 'en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' })]; }), yt: yt, yf: function (v) { return A.fmtNum(v, 2); } });
+    var f = frame({ w: 640, h: 300, x: [d0 - padd, d1 + padd], y: [yt[0], yt[yt.length - 1]], xt: ms.map(function (m) { return [m.day, new Date(m.day * 864e5).toLocaleDateString(A.locale(), { day: '2-digit', month: 'short', timeZone: 'UTC' })]; }), yt: yt, yf: function (v) { return A.fmtNum(v, 2); } });
     var b = '<line x1="' + f.m.l + '" x2="' + (f.w - f.m.r) + '" y1="' + f.Y(1) + '" y2="' + f.Y(1) + '" stroke="' + C.ink + '" stroke-dasharray="6 4"/>';
     b += pl(spi, f, C.pv) + dots(spi, f, C.pv, 'SPI', null, fR) + pl(cpi, f, C.ac) + dots(cpi, f, C.ac, 'CPI', 'tri', fR);
     return chartBox(legend([{ n: L('Schedule index (SPI)', 'Indice des délais (SPI)'), c: C.pv, line: 1, dot: 1 }, { n: L('Cost index (CPI)', 'Indice des coûts (CPI)'), c: C.ac, line: 1, tri: 1 }, { n: L('1.00 = on plan', '1,00 = conforme au plan'), c: C.ink, line: 1, dash: '6 4' }]), f.wrap(b));
@@ -278,7 +278,7 @@ var A = globalThis.A = globalThis.A || {};
     root.appendChild(A.evmKpis(S, sel));
     var strip = A.ragStrip(st); if (strip) root.appendChild(h('div.card.slim', h('b', L('Status report: ', 'Rapport d’état : ')), strip));
     root.appendChild(h('div.card', h('div.card-head', h('h2', L('S-curve — cumulative PV, EV and AC', 'Courbe en S — PV, EV et AC cumulés'))), chartS(S, ms, sel)));
-    var dlab = function (m) { return new Date(m.day * 864e5).toLocaleDateString(A.lang === 'fr' ? 'fr-FR' : 'en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' }); };
+    var dlab = function (m) { return new Date(m.day * 864e5).toLocaleDateString(A.locale(), { day: '2-digit', month: 'short', timeZone: 'UTC' }); };
     var per = ms.map(function (m, i) { var p = i ? ms[i - 1].tot : { pv: 0, ev: 0, ac: 0 }; return { pv: m.tot.pv - p.pv, ev: m.tot.ev - p.ev, ac: m.tot.ac - p.ac }; });
     var groups = sel.rows.filter(function (r) { return r.bac > 0; }).length <= 8 ? sel.rows.filter(function (r) { return r.bac > 0; }) : sel.comps;
     var three = function (list) { return [{ n: 'PV', c: C.pv, vals: list.map(function (r) { return r.pv; }) }, { n: 'EV', c: C.ev, vals: list.map(function (r) { return r.ev; }) }, { n: 'AC', c: C.ac, vals: list.map(function (r) { return r.ac; }) }]; };

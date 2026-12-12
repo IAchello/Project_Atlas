@@ -239,6 +239,47 @@ var A = globalThis.A = globalThis.A || {};
     }
   };
 
+  /* ===================== Design › Results chain: the first column of the logical framework ===================== */
+  A.views.resultschain = function (root) {
+    var P = A.P, ui = A.ui; P.results = P.results || [];
+    var get = function () { return A.P.results; }, levels = ['impact', 'outcome', 'output', 'activity'];
+    var hints = { impact: L('The long-term change the project contributes to.', 'Le changement à long terme auquel le projet contribue.'), outcome: L('The change for the beneficiaries when the project ends: the core objective.', 'Le changement pour les bénéficiaires à la fin du projet : l’objectif central.'),
+      output: L('The products and services the project delivers. They become the components of the WBS.', 'Les produits et services livrés par le projet. Ils deviennent les composantes du WBS.'), activity: L('What the project does, and with which means, to deliver the outputs.', 'Ce que fait le projet, et avec quels moyens, pour livrer les extrants.') };
+    var up = { outcome: 'impact', output: 'outcome', activity: 'output' };
+    function toFrame() { ui.rfTab = 'frame'; A.go('definition'); }
+    var withInd = P.results.filter(function (r) { return r.indicators.length; }).length, withAss = P.results.filter(function (r) { return (r.assumptions || '').trim(); }).length;
+    root.appendChild(h('div.toolbar',
+      h('div.tg', A.btn('child', L('Build from the objectives tree', 'Construire depuis l’arbre des objectifs'), function () {
+        var r; A.edit(function () { r = A.tree.toResults(); if (r.missing) return false; });
+        if (r.missing) return A.toast(L('Define the core problem first, on the Problem tree tab.', 'Définir d’abord le problème central, dans l’onglet Arbre à problèmes.'), 'bad');
+        A.toast(r.made + L(' results created, ', ' résultats créés, ') + r.updated + L(' updated.', ' mis à jour.'), 'ok');
+      }, { primary: !P.results.length, title: L('Core objective → outcome, ends → impact, means → outputs and activities', 'Objectif central → effet, fins → impact, moyens → extrants et activités') }),
+        A.btn('child', L('Outputs from the WBS', 'Extrants depuis le WBS'), function () { var n = 0; A.edit(function () { n = A.pm.resultsFromWBS(); }); A.toast(n ? n + L(' outputs created from the components', ' extrants créés depuis les composantes') : L('Every component already has an output.', 'Chaque composante a déjà un extrant.'), n ? 'ok' : undefined); })),
+      h('div.tg', A.btn('check', L('Next: indicators, means of verification, assumptions', 'Suite : indicateurs, moyens de vérification, hypothèses'), toFrame, { primary: !!P.results.length, title: L('Open the logical framework in the Definition module', 'Ouvrir le cadre logique dans le module Définition') })),
+      h('div.tg.muted', P.results.length + L(' results', ' résultats') + ' · ' + withInd + L(' with indicators', ' avec indicateurs') + ' · ' + withAss + L(' with assumptions', ' avec hypothèses'))));
+    root.appendChild(h('div.banner', L('The results chain is the first column of the logical framework. Read it from the bottom up: IF the activities are carried out, THEN the outputs are delivered; IF the outputs are delivered, THEN the outcome is reached; the outcome contributes to the impact. When the chain is sound, continue in Definition to add the indicators, the means of verification and the critical assumptions.', 'La chaîne de résultats est la première colonne du cadre logique. Elle se lit de bas en haut : SI les activités sont réalisées, ALORS les extrants sont livrés ; SI les extrants sont livrés, ALORS l’effet est atteint ; l’effet contribue à l’impact. Quand la chaîne est solide, continuer dans Définition pour ajouter les indicateurs, les moyens de vérification et les hypothèses critiques.')));
+    var wrap = h('div.rc');
+    levels.forEach(function (lvl, li) {
+      var items = P.results.filter(function (r) { return r.level === lvl; });
+      var parents = up[lvl] ? P.results.filter(function (r) { return r.level === up[lvl]; }) : [];
+      var band = h('div.rc-band.rc-' + lvl,
+        h('div.rc-side', h('b', A.pm.levelName(lvl).split(' (')[0]), h('span', hints[lvl]),
+          A.btn('plus', L('Add', 'Ajouter'), function () { var r; A.edit(function () { r = A.pm.newResult(lvl, ''); if (parents.length === 1) r.parent = parents[0].id; A.P.results.push(r); }); var el = document.querySelector('[data-fk="rc' + r.id + ':text"]'); if (el) el.focus(); }, { sm: true })),
+        h('div.rc-items', items.length ? items.map(function (r) {
+          var i = P.results.indexOf(r), fk = 'rc' + r.id + ':', n = r.task ? A.S.info.get(r.task) : null;
+          return h('div.rc-box', area(function () { return get()[i]; }, 'text', fk + 'text', 3),
+            parents.length ? h('label.rc-par', h('span', L('contributes to', 'contribue à')), lv(get, i, 'parent', 'select', { fk: fk + 'parent', options: [{ id: 0, name: '—' }].concat(parents.map(function (x) { return { id: x.id, name: (x.text || '…').slice(0, 60) }; })) })) : null,
+            h('div.rc-foot', h('button.rc-tag' + (r.indicators.length ? '.ok' : ''), { type: 'button', title: L('Open the indicators of this result', 'Ouvrir les indicateurs de ce résultat'), onclick: function () { ui.rfTab = 'indicators'; ui.rfEdit = r.id; A.go('definition'); } }, r.indicators.length + L(' indicators', ' indicateurs')),
+              h('button.rc-tag' + ((r.assumptions || '').trim() ? '.ok' : ''), { type: 'button', title: r.assumptions || L('No assumption yet: open the logical framework', 'Pas encore d’hypothèse : ouvrir le cadre logique'), onclick: function () { ui.rfEdit = r.id; toFrame(); } }, (r.assumptions || '').trim() ? L('assumptions ✓', 'hypothèses ✓') : L('assumptions', 'hypothèses')),
+              n ? h('span.rc-wbs', n.wbs) : null, h('span.sp'),
+              A.btn('trash', L('Delete', 'Supprimer'), function () { A.edit(function () { A.P.results.splice(i, 1); A.P.results.forEach(function (x) { if (x.parent === r.id) x.parent = 0; }); }); }, { iconOnly: true, ghost: true })));
+        }) : h('span.muted', L('Nothing at this level yet.', 'Rien à ce niveau pour l’instant.'))));
+      wrap.appendChild(band);
+      if (li < levels.length - 1) wrap.appendChild(h('div.rc-arrow', '▲ ', h('span', L('IF … THEN', 'SI … ALORS'))));
+    });
+    root.appendChild(wrap);
+  };
+
   A.resultsChain = function () {
     var rs = A.pm.sortedResults(); if (!rs.length) return h('p.muted', L('No result defined yet: see the Logical framework tab.', 'Aucun résultat défini : voir l’onglet Cadre logique.'));
     var lvls = ['impact', 'outcome', 'output', 'activity'], cols = { impact: 'var(--wbs0)', outcome: 'var(--wbs1)', output: 'var(--wbs2)', activity: 'var(--wbs3)' }, ink = { impact: '#fff', outcome: '#fff', output: 'var(--wbs-ink)', activity: 'var(--wbs-ink)' };

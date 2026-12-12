@@ -1,6 +1,6 @@
 /* Engine checks, run with: node tests/engine.test.js */
 const path = require('path');
-['core', 'schedule', 'procure', 'example', 'io', 'evm', 'pm', 'tree', 'ui', 'cloud'].forEach(f => require(path.join('..', 'js', f + '.js')));
+['core', 'i18n', 'schedule', 'procure', 'example', 'example-kalanga', 'io', 'evm', 'pm', 'tree', 'ui', 'cloud'].forEach(f => require(path.join('..', 'js', f + '.js')));
 const A = globalThis.A;
 let fails = 0;
 function ok(cond, msg) { if (!cond) { fails++; console.log('FAIL  ' + msg); } else console.log('ok    ' + msg); }
@@ -184,6 +184,30 @@ r3.contracts[0].plan.claims.push({ id: 9202, ref: 'CL-01', claimant: 'contractor
 const mg3 = A.cloud.merge(b3, l3, r3);
 eq(mg3.tree.nodes.length, b3.tree.nodes.length + 2, 'two people adding notes at the same time: both kept'); eq(mg3.tree.nodes[0].text + "|" + mg3.tree.nodes[1].x, 'core by Ann|999', 'note text and position merged');
 eq(mg3.contracts[0].plan.employer + "|" + mg3.contracts[0].plan.claims.length, 'Ann employer|1', 'planning form fields and registers merged');
+
+/* ---- version 2.4: several links per note, methods, Kalanga, languages ---- */
+A.P = A.newProject('links'); A.lang = 'en';
+const k0 = A.tree.add('core', 0, 'core'), k1 = A.tree.add('cause', k0.id, 'c1'), k2 = A.tree.add('cause', k0.id, 'c2'), ke = A.tree.add('effect', k0.id, 'e1');
+A.tree.link(k1.id, k2.id); A.tree.link(k1.id, ke.id);
+ok(A.tree.linked(k1.id, k0.id) && A.tree.linked(k1.id, k2.id) && A.tree.linked(k1.id, ke.id), 'a note keeps its first link when it gets a second and a third');
+eq(A.tree.allLinks().length, 5, 'five links on the board'); A.tree.unlink(k1.id, k2.id); eq(A.tree.allLinks().length, 4, 'unlink removes one link only');
+A.tree.unlink(k1.id, k0.id); ok(!A.tree.linked(k1.id, k0.id) && A.tree.linked(k1.id, ke.id), 'removing the main link keeps the other one');
+const kn = A.tree.get().nodes.length; ['up', 'down', 'left', 'right'].forEach(d => A.tree.addBeside(k0.id, d, d));
+eq(A.tree.get().nodes.length, kn + 4, 'a note can be added above, below, left and right'); ok(A.tree.get().nodes.every(n => n.x >= 0 && n.y >= 0), 'board is shifted so no note is off the canvas');
+A.tree.setColor([k1.id, k2.id], 'teal'); eq(A.tree.nodeById(k2.id).color, 'teal', 'colour set on several notes');
+A.tree.remove(k2.id); ok(A.tree.get().nodes.every(n => (n.links || []).indexOf(k2.id) < 0 && n.parent !== k2.id), 'removing a note removes its links');
+const M = id => A.METHODS.find(m => m.id === id);
+eq(A.METHODS.length, 18, '18 procurement and selection methods'); ok(A.methodWeeks(M('RFB'), 'works', 'post') < A.methodWeeks(M('RFB'), 'works', 'prior'), 'post review is shorter than prior review');
+const oldc = { method: 'ICB' }, oldi = { method: 'IC' }, olds = { method: 'SSS' }; [oldc, oldi, olds].forEach(A.migrateMethod);
+eq(oldc.method + '|' + oldi.method + '|' + olds.method, 'RFB|ICS|CDS', 'old method codes are migrated');
+ok(A.METHODS.every(m => m.steps.length && m.en && m.fr && m.use), 'every method has steps, names and a use note');
+A.P = A.buildKalanga(); S = A.recalc();
+eq(Math.round(S.total), 4200000, 'Kalanga example totals USD 4,200,000'); eq(A.P.tasks.length, 68, 'Kalanga has 68 tasks'); eq(A.P.contracts.length, 4, 'Kalanga has 4 contracts');
+ok(A.tree.get().nodes.length === 18 && A.tree.allLinks().length > 17, 'Kalanga problem tree has 18 notes and extra links'); ok(A.P.contracts.every(c => M(c.method)), 'Kalanga contracts use the new methods');
+A.lang = 'es'; eq(A.L('Save', 'Enregistrer'), 'Guardar', 'Spanish text'); eq(A.L('zzz not translated', 'x'), 'zzz not translated', 'a missing text falls back to English');
+A.lang = 'pt'; eq(A.L('Delete', 'Supprimer'), 'Eliminar', 'Portuguese text'); A.lang = 'sw'; eq(A.L('Project', 'Projet'), 'Mradi', 'Swahili text');
+A.lang = 'fr'; eq(A.L('Save', 'Enregistrer'), 'Enregistrer', 'French unchanged'); A.lang = 'en';
+['es', 'pt', 'sw'].forEach(l => ok(Object.keys(A.I18N[l]).length > 1600 && Object.keys(A.I18N[l]).every(k => A.I18N[l][k]), l + ' has ' + Object.keys(A.I18N[l]).length + ' texts, none empty'));
 
 console.log(fails ? '\n' + fails + ' FAILED' : '\nall passed');
 process.exit(fails ? 1 : 0);

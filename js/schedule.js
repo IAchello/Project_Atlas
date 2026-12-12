@@ -10,12 +10,16 @@ A.unitDays = function (unit) {
 };
 A.unitLabel = function (unit, n) {
   if (A.lang === 'fr') return unit === 'mo' ? ' mois' : unit === 'w' ? ' sem' : ' j';
+  if (A.lang === 'es') return unit === 'mo' ? (n === 1 ? ' mes' : ' meses') : unit === 'w' ? ' sem' : ' d';
+  if (A.lang === 'pt') return unit === 'mo' ? (n === 1 ? ' mês' : ' meses') : unit === 'w' ? ' sem' : ' d';
+  if (A.lang === 'sw') return unit === 'mo' ? ' mz' : unit === 'w' ? ' wk' : ' sk';
   return unit === 'mo' ? ' mo' : unit === 'w' ? (n === 1 ? ' wk' : ' wks') : (n === 1 ? ' day' : ' days');
 };
 A.parseUnit = function (s) {
   s = (s || '').trim().toLowerCase();
   if (!s) return null;
   if (s[0] === 'm') return 'mo';
+  if (s.slice(0, 2) === 'sk' || s.slice(0, 2) === 'si') return 'd'; // siku (Swahili)
   if (s[0] === 'w' || s[0] === 's') return 'w';
   if (s[0] === 'd' || s[0] === 'j') return 'd';
   if (s[0] === 'h') return 'h';
@@ -313,8 +317,8 @@ A.periods = function (S, step, fromDay, toDay) {
   while (d <= b && guard++ < 600) {
     var e = A.addMonths(d, n), q = A.ymd(d), label;
     if (step === 'year') label = String(q.y);
-    else if (step === 'quarter') label = (A.lang === 'fr' ? 'T' : 'Q') + (Math.floor(q.m / 3) + 1) + ' ' + q.y;
-    else label = new Date(d * 864e5).toLocaleDateString(A.lang === 'fr' ? 'fr-FR' : 'en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+    else if (step === 'quarter') label = (A.lang === 'en' ? 'Q' : 'T') + (Math.floor(q.m / 3) + 1) + ' ' + q.y;
+    else label = new Date(d * 864e5).toLocaleDateString(A.locale(), { month: 'short', year: '2-digit', timeZone: 'UTC' });
     out.push({ d0: d, d1: e, label: label });
     d = e;
   }

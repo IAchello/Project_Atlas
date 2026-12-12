@@ -10,7 +10,7 @@ var A = globalThis.A = globalThis.A || {};
   }
   function short(v) {
     var a = Math.abs(v);
-    if (a >= 1e9) return A.fmtNum(v / 1e9, a % 1e9 ? 1 : 0) + (A.lang === 'fr' ? ' Md' : 'B');
+    if (a >= 1e9) return A.fmtNum(v / 1e9, a % 1e9 ? 1 : 0) + (A.lang === 'en' ? 'B' : A.lang === 'fr' ? ' Md' : ' mM');
     if (a >= 1e6) return A.fmtNum(v / 1e6, a % 1e6 ? 1 : 0) + ' M';
     if (a >= 1e3) return A.fmtNum(v / 1e3, a % 1e3 ? 1 : 0) + ' k';
     return A.fmtNum(v, a % 1 ? 1 : 0);

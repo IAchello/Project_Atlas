@@ -360,7 +360,10 @@ var A = globalThis.A = globalThis.A || {};
           A.edit(function () { A.P.contracts.forEach(function (c) { if (!c.procParent && A.P.procHome) c.procParent = A.P.procHome; A.generateProcurement(c); }); });
           A.toast(L('Procurement steps created in the plan for every contract.', 'Étapes de passation créées dans le plan pour chaque contrat.'), 'ok');
         }, { title: L('Create or rebuild the procurement steps of every contract as tasks of the plan', 'Créer ou reconstruire les étapes de passation de chaque contrat comme tâches du plan'), disabled: !P.contracts.length })),
-      h('div.tg', h('span.muted', L('Place new steps', 'Placer les nouvelles étapes')), homeSel)));
+      h('div.tg', h('span.muted', L('Place new steps', 'Placer les nouvelles étapes')), homeSel),
+      h('div.tg', A.btn('book', L('Methods guide', 'Guide des méthodes'), function () {
+        A.dialog({ title: L('Procurement and selection methods', 'Méthodes de passation et de sélection'), wide: true, body: h('div', h('p.muted', L('After the World Bank Procurement Regulations, 7th edition (September 2025). Durations are indicative, in calendar weeks, from the preparation of the documents to the signature. Post review removes the donor review steps. Other donors and national laws use equivalent methods under other names.', 'D’après le Règlement de passation des marchés de la Banque mondiale, 7e édition (septembre 2025). Durées indicatives, en semaines calendaires, de la préparation des documents à la signature. La revue a posteriori retire les étapes de revue du bailleur. Les autres bailleurs et les lois nationales utilisent des méthodes équivalentes sous d’autres noms.')), h('div.scroll-x', A.simpleTable(A.methodsTable(), { num: false, cls: 'tight wrap' }))), buttons: [{ label: L('Close', 'Fermer'), primary: true }] });
+      }, { title: L('Which method for which contract, with indicative lead times', 'Quelle méthode pour quel contrat, avec les délais indicatifs') }))));
 
     /* thresholds */
     root.appendChild(A.thresholdsCard(true));
@@ -379,7 +382,7 @@ var A = globalThis.A = globalThis.A || {};
       var g = cGet(c.id), fk = 'pp' + c.id + ':', o = A.contractInfo(c), sm = A.suggestMethod(c), sr = A.suggestReview(c), steps = A.procTasks(c).length;
       var mOpts = [{ id: '', name: L('Auto: ', 'Auto : ') + A.methodShort(sm) }].concat(A.METHODS.filter(function (m) { return m.for.indexOf(c.pcat) >= 0; }).map(function (m) { return { id: m.id, name: A.methodShort(m.id) + ' – ' + A.L(m.en, m.fr).replace(/\s*\(.*\)$/, '') }; }));
       var rOpts = [{ id: '', name: L('Auto: ', 'Auto : ') + (sr === 'prior' ? L('prior', 'a priori') : L('post', 'a posteriori')) }, { id: 'prior', name: L('Prior review', 'Revue a priori') }, { id: 'post', name: L('Post review', 'Revue a posteriori') }];
-      var mdef = A.methodById(A.effMethod(c)), leadObj = { lead: c.lead || (mdef ? mdef.lead : 0), unit: (c.lead || (mdef ? mdef.lead : 0)) % P.calendar.daysPerMonth === 0 ? 'mo' : 'd' };
+      var mlead = A.methodLead(c), leadObj = { lead: c.lead || mlead, unit: (c.lead || mlead) % P.calendar.daysPerMonth === 0 ? 'mo' : (c.lead || mlead) % P.calendar.daysPerWeek === 0 ? 'w' : 'd' };
       var leadIn = A.input(leadObj, 'lead', 'dur', { unitKey: 'unit', fk: fk + 'lead', after: function () { A.commitLater(function () { g().lead = leadObj.lead; }); }, title: L('From launch to contract signature', 'Du lancement à la signature du contrat') });
       tb.appendChild(h('tr',
         h('td', A.live(g, 'ref', 'text', { fk: fk + 'ref' })), h('td', A.live(g, 'title', 'text', { fk: fk + 'title' })),

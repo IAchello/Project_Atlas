@@ -340,7 +340,7 @@ A.importTaskRows = function (rows) {
   return made.length;
 };
 A.toCSV = function (rows) {
-  var sep = A.lang === 'fr' ? ';' : ',';
+  var sep = A.lang === 'en' || A.lang === 'sw' ? ',' : ';';
   return '﻿' + rows.map(function (r) {
     return r.map(function (c) { c = c == null ? '' : String(c); return /[",;\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(sep);
   }).join('\r\n');
